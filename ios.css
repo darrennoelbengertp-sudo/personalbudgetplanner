@@ -1,0 +1,30 @@
+/* iOS look. Loaded after styles.css. */
+:root { --radius: 22px; --shadow: none; --sep: rgba(255,255,255,.09); }
+body, button, input, select, textarea, h1, h2, h3 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "DM Sans", sans-serif; }
+#pageContent h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+#pageContent h2 { font-size: 20px; font-weight: 600; }
+.card, .metric-card { border-radius: 22px; border: 0; box-shadow: none; }
+.btn, input, select, textarea { border-radius: 16px; }
+input, select, textarea { font-size: 16px; min-height: 44px; }
+.payment-item, .ios-row { border-bottom: .5px solid var(--sep); }
+.payment-item:last-child, .ios-row:last-child { border-bottom: 0; }
+.seg { display: flex; gap: 2px; padding: 3px; margin: 0 0 16px; border-radius: 16px; background: rgba(255,255,255,.08); }
+.seg button { flex: 1; min-height: 36px; border: 0; border-radius: 13px; background: none; color: var(--muted); font-size: 13px; }
+.seg button.on { background: var(--panel); color: var(--text); font-weight: 600; }
+.ios-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+  min-height: 52px; padding: 10px 0; background: none; border-width: 0 0 .5px; border-style: solid;
+  border-color: var(--sep); color: var(--text); text-align: left; font-size: 16px; }
+.ios-row small { display: block; color: var(--muted); }
+#iosTabs { position: fixed; inset: auto 0 0; z-index: 50; display: none; justify-content: space-around;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: .5px solid var(--sep);
+  background: rgba(11,20,34,.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+#iosTabs button { flex: 1; background: none; border: 0; color: var(--muted); font-size: 10px; }
+#iosTabs button.on { color: var(--gold); }
+#iosTabs svg { display: block; margin: 0 auto 3px; width: 24px; height: 24px; fill: none;
+  stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 900px) {
+  body:has(.app-shell) #iosTabs { display: flex; }
+  .sidebar, .mobile-menu { display: none !important; }
+  #pageContent { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+}
