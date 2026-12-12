@@ -623,3 +623,433 @@ button {
     transition-duration: .01ms !important;
   }
 }
+
+/* =========================================
+   WEALTH JOURNAL — RESPONSIVE REFINEMENT
+   Desktop + Mobile
+========================================= */
+
+/* GLOBAL SAFETY */
+html, body {
+  margin: 0;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+#app {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* =========================================
+   DESKTOP AND LAPTOP
+========================================= */
+
+@media (min-width: 761px) {
+
+  .auth-layout {
+    display: grid;
+    grid-template-columns: 1.08fr .92fr;
+    width: 100%;
+    height: 100vh;
+    height: 100svh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .visual-panel,
+  .login-panel {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .visual-panel {
+    padding: clamp(22px, 3.5vh, 38px)
+             clamp(28px, 5vw, 76px);
+    justify-content: space-between;
+  }
+
+  .brand {
+    flex-shrink: 0;
+  }
+
+  .hero-copy {
+    margin-top: 0;
+    flex-shrink: 1;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(40px, 4.2vw, 65px);
+    line-height: 1.06;
+    margin: 15px 0;
+  }
+
+  .hero-copy p {
+    font-size: 13px;
+    line-height: 1.7;
+    max-width: 410px;
+  }
+
+  .visual-chart {
+    width: 100%;
+    max-width: 610px;
+    margin: 12px auto;
+    padding: 15px 20px 12px;
+    flex-shrink: 1;
+  }
+
+  .visual-chart svg {
+    height: clamp(85px, 14vh, 135px);
+    margin-top: 7px;
+  }
+
+  .chart-top h3 {
+    font-size: 19px;
+  }
+
+  .chart-footer {
+    font-size: 8px;
+  }
+
+  .visual-footer {
+    padding-top: 12px;
+    flex-shrink: 0;
+  }
+
+  .floating-card-one {
+    right: 4%;
+  }
+
+  .floating-card-two {
+    bottom: 18%;
+  }
+
+  .login-panel {
+    padding: clamp(22px, 3.5vh, 38px)
+             clamp(30px, 5vw, 75px);
+  }
+
+  .login-content {
+    max-width: 390px;
+    margin: auto;
+  }
+
+  .login-emblem {
+    width: 45px;
+    height: 45px;
+    font-size: 25px;
+    margin-bottom: 22px;
+  }
+
+  .login-content h2 {
+    font-size: clamp(34px, 3vw, 44px);
+    margin: 12px 0;
+  }
+
+  .login-description {
+    margin-bottom: 22px;
+    font-size: 12px;
+  }
+
+  .login-content input {
+    height: 46px;
+  }
+
+  .password-heading {
+    margin-top: 16px;
+  }
+
+  .sign-in-button {
+    min-height: 49px;
+    margin-top: 20px;
+  }
+
+  .login-divider {
+    margin-top: 18px;
+  }
+
+  .privacy-note {
+    margin-top: 14px;
+  }
+}
+
+/* SHORT LAPTOP SCREENS */
+@media (min-width: 761px) and (max-height: 760px) {
+
+  .visual-panel,
+  .login-panel {
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(36px, 3.5vw, 49px);
+  }
+
+  .hero-copy p {
+    font-size: 12px;
+  }
+
+  .visual-chart {
+    padding: 10px 16px;
+  }
+
+  .visual-chart svg {
+    height: 75px;
+  }
+
+  .login-content {
+    transform: scale(.92);
+    transform-origin: center;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 760px) {
+
+  html,
+  body,
+  #app {
+    width: 100%;
+    min-height: 100%;
+    height: auto;
+    overflow-x: hidden;
+  }
+
+  .auth-layout {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* INTRODUCTION */
+
+  .visual-panel {
+    width: 100%;
+    min-height: auto;
+    height: auto;
+    padding: 25px 24px 20px;
+    overflow: hidden;
+    gap: 0;
+  }
+
+  .brand {
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+
+  .hero-copy {
+    margin-top: 38px;
+    max-width: 100%;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(37px, 10vw, 49px);
+    line-height: 1.1;
+    letter-spacing: -1.5px;
+    margin: 15px 0;
+  }
+
+  .hero-copy p {
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 0;
+  }
+
+  /* COMPACT FINANCIAL CHART */
+
+  .visual-chart {
+    width: 100%;
+    margin: 24px 0 0;
+    padding: 15px 15px 11px;
+    border-radius: 11px;
+  }
+
+  .chart-top {
+    gap: 10px;
+    align-items: center;
+  }
+
+  .chart-label {
+    font-size: 8px;
+    letter-spacing: 1.3px;
+  }
+
+  .chart-top h3 {
+    font-size: 17px;
+    margin: 6px 0 0;
+  }
+
+  .chart-symbol {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+
+  .visual-chart svg {
+    display: block;
+    width: 100%;
+    height: 95px;
+    margin-top: 8px;
+  }
+
+  .chart-footer {
+    flex-wrap: wrap;
+    font-size: 7px;
+    line-height: 1.5;
+    gap: 5px 12px;
+    margin-top: 5px;
+  }
+
+  /* REMOVE DECORATIVE ELEMENTS THAT CLUTTER MOBILE */
+
+  .floating-card {
+    display: none !important;
+  }
+
+  .visual-footer {
+    display: none;
+  }
+
+  /* LOGIN SECTION */
+
+  .login-panel {
+    width: 100%;
+    min-height: auto;
+    height: auto;
+    padding: 22px 24px 28px;
+    overflow: visible;
+    background: #0d1727;
+  }
+
+  .login-top {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  .login-content {
+    width: 100%;
+    max-width: 440px;
+    margin: 35px auto 25px;
+  }
+
+  .login-emblem {
+    width: 40px;
+    height: 40px;
+    font-size: 23px;
+    margin-bottom: 22px;
+  }
+
+  .login-content h2 {
+    font-size: 34px;
+    line-height: 1.15;
+    margin: 12px 0;
+  }
+
+  .login-description {
+    font-size: 12px;
+    margin-bottom: 24px;
+  }
+
+  .login-content label {
+    font-size: 11px;
+  }
+
+  .login-content input {
+    height: 49px;
+    font-size: 13px;
+  }
+
+  .password-heading {
+    margin-top: 18px;
+  }
+
+  .sign-in-button {
+    height: 51px;
+    margin-top: 23px;
+  }
+
+  .login-divider {
+    margin-top: 22px;
+    gap: 9px;
+  }
+
+  .login-divider small {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+
+  .privacy-note {
+    font-size: 9px;
+    line-height: 1.5;
+    margin-top: 18px;
+  }
+
+  .login-bottom {
+    padding-top: 15px;
+    margin-top: 15px;
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+
+  /* AUTHENTICATED SCREEN */
+
+  .authenticated-panel {
+    min-height: 100svh;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+}
+
+/* SMALL MOBILE PHONES */
+
+@media (max-width: 380px) {
+
+  .visual-panel {
+    padding-left: 19px;
+    padding-right: 19px;
+  }
+
+  .hero-copy h1 {
+    font-size: 36px;
+  }
+
+  .login-panel {
+    padding-left: 19px;
+    padding-right: 19px;
+  }
+
+  .login-content h2 {
+    font-size: 31px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-card {
+    animation: none !important;
+  }
+}
