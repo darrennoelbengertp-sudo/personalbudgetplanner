@@ -1,4 +1,3 @@
-
 /* =========================================================
    WEALTH JOURNAL — COMBINED VERSION 2 + VERSION 3
    Main application stylesheet
@@ -1699,5 +1698,255 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
     animation-duration: .01ms !important;
+  }
+}
+
+/* =========================================================
+   37. DASHBOARD AND MISSING LAYOUT STYLES
+========================================================= */
+
+:root {
+  color-scheme: dark;
+}
+
+.content {
+  width: 100%;
+}
+
+.content > .card,
+.content > .metrics-grid,
+.content > .dashboard-grid {
+  margin-bottom: 18px;
+}
+
+.metrics-grid,
+.goal-grid,
+.dashboard-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.metrics-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.goal-grid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.dashboard-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.metric-card,
+.goal-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--panel);
+}
+
+.metric-subtitle {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dash-figures {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 24px;
+  align-items: end;
+}
+
+.dash-figures > div {
+  min-width: 0;
+}
+
+.dash-hero {
+  font: 46px "Playfair Display", serif;
+  margin-top: 8px;
+  color: var(--gold2);
+  overflow-wrap: anywhere;
+}
+
+.dash-hero.red {
+  color: var(--red);
+}
+
+.dash-figures .metric-value {
+  margin-bottom: 8px;
+}
+
+.dash-budget {
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+  padding-top: 18px;
+  font-size: 13px;
+}
+
+.dash-budget .progress-track {
+  margin-top: 12px;
+}
+
+.dash-empty {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.goal-card-top,
+.goal-actions,
+.summary-row,
+.upcoming-item,
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.goal-actions {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+
+.summary-row,
+.upcoming-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.divider {
+  border-top: 1px solid var(--border-light);
+  margin: 18px 0;
+}
+
+.spacer-small {
+  height: 12px;
+}
+
+.form-card {
+  max-width: 760px;
+}
+
+.amount-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-container {
+  position: relative;
+  height: 260px;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 30px;
+  font-size: 10px;
+  text-transform: capitalize;
+  background: rgba(217,187,123,.1);
+  color: var(--gold);
+}
+
+.status-paid,
+.status-completed,
+.status-active {
+  background: rgba(142,185,160,.12);
+  color: var(--green);
+}
+
+.status-overdue,
+.status-cancelled {
+  background: rgba(217,141,141,.12);
+  color: var(--red);
+}
+
+/* Calendar */
+
+.calendar-header h2 {
+  margin: 0;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 16px;
+}
+
+.calendar-day-name {
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+  padding: 6px 0;
+}
+
+.calendar-cell {
+  min-width: 0;
+  min-height: 90px;
+  padding: 6px;
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+}
+
+.calendar-cell.empty {
+  border-color: transparent;
+}
+
+.calendar-date {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.calendar-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.legend-dot.income {
+  background: var(--green);
+}
+
+.legend-dot.expense {
+  background: var(--red);
+}
+
+@media (max-width: 1050px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .dash-figures {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .dash-figures > div:first-child {
+    grid-column: span 2;
+  }
+
+  .dash-hero {
+    font-size: 36px;
+  }
+
+  .calendar-cell {
+    min-height: 58px;
+    padding: 3px;
   }
 }
