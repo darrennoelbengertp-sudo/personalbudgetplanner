@@ -191,10 +191,10 @@
     $("pageContent").innerHTML = `${countryToggle()}
       <h1>Good ${greeting()}</h1>
       <section class="card card-highlight">
-        <div class="metric-label">Safe to spend ${p.salary ? `until ${dateLabel(p.salary)}` : "until month end"}</div>
-        <div class="dash-hero ${p.safe < 0 ? "red" : ""}">${show(p.safe)}</div>
-        ${line("Cash in accounts", show(p.cash))}${line("In pots", "−" + show(p.pots))}
-        ${line("Unpaid bills", "−" + show(p.bills))}${line("Credit card dues", "−" + show(p.card))}
+        <div class="metric-label">Cash in accounts</div>
+        <div class="dash-hero">${show(p.cash)}</div>
+        ${line("In pots", show(p.pots))}
+        ${line("Expenses this month", show(totals.expenses))}
         ${p.missing ? `<p class="small amber">Some amounts are left out: no exchange rate.</p>` : ""}
       </section>
       <section class="card"><div class="metric-label">Net worth</div>
