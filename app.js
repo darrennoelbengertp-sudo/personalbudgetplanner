@@ -135,10 +135,7 @@ const NAVIGATION = [
     label: "PLANNING",
     items: [
       ["budgets", "▤", "Budgets"],
-      ["goals", "◎", "Savings goals"],
       ["pots", "▣", "Jupiter Pots"],
-      ["emergency", "◇", "Emergency fund"],
-      ["relocation", "⌂", "London relocation"],
       ["forecast", "⌁", "Cash-flow forecast"]
     ]
   },
@@ -1352,6 +1349,7 @@ function renderNavigation() {
     ["dashboard", "⌂", "Home"],
     ["transactions", "↕", "Money"],
     ["budgets", "▤", "Plan"],
+    ["pots", "▣", "Pots"],
     ["calendar", "▦", "Calendar"],
     ["search", "⌕", "Search"]
   ];
@@ -1739,7 +1737,7 @@ function renderDashboard() {
   const savingRows = [
     ...activePots().map(pot => ({
       name: pot.name,
-      kind: "Jupiter Pot",
+      kind: "",
       saved: potBalance(pot.id),
       target: numberValue(pot.target_amount),
       currency: pot.currency || "INR"
@@ -1900,7 +1898,7 @@ function renderDashboard() {
       </section>
 
       <section class="card">
-        ${panelHeading("Savings", "Pots", "pots")}
+        ${panelHeading("Your pots", "Manage", "pots")}
 
         ${savingRows.length ? savingRows.map(row => `
           <div class="progress-section">
@@ -1919,7 +1917,7 @@ function renderDashboard() {
               </div>
             ` : ""}
           </div>
-        `).join("") : emptyLine("No pots or goals yet.")}
+        `).join("") : emptyLine("No pots yet.")}
       </section>
 
     </div>
@@ -5226,6 +5224,40 @@ function potBalance(potId) {
     }, 0);
 }
 
+const EMERGENCY_POT = /emergency/i;
+const LONDON_POT = /london|relocat/i;
+
+function findPot(pattern) {
+  return activePots().find(pot => pattern.test(pot.name || ""));
+}
+
+async function setPotTarget(pot, amount, currency) {
+  const target = convert(amount, currency, pot.currency);
+
+  if (target === null) {
+    toast("Pot target not updated: no exchange rate available.");
+    return false;
+  }
+
+  try {
+    const result = await db
+      .from("pots")
+      .update({ target_amount: Math.round(target * 100) / 100 })
+      .eq("id", pot.id)
+      .eq("user_id", state.user.id);
+
+    if (result.error) throw result.error;
+
+    await refreshData();
+    return true;
+
+  } catch (error) {
+    console.error("Pot target update error:", error);
+    toast(error.message || "Unable to update the pot target.");
+    return false;
+  }
+}
+
 function renderPots() {
   const content = $("pageContent");
 
@@ -5234,15 +5266,25 @@ function renderPots() {
   );
 
   const total = pots.reduce(
-    (sum, pot) => sum + potBalance(pot.id),
+    (sum, pot) => sum + (convert(
+      potBalance(pot.id), pot.currency, currentDisplayCurrency()
+    ) ?? 0),
     0
   );
 
   content.innerHTML = `
     ${pageHeading(
       "Jupiter Pots",
-      "Manage money moved from your bank account into savings pots.",
-      actionButton("+ Create pot", "openPotForm()")
+      "All your funds in one place. Create a pot for anything you are saving for.",
+      `<div class="page-heading-actions">
+        ${findPot(EMERGENCY_POT) ? "" : actionButton(
+          "+ Emergency fund", "openPotForm(null, 'Emergency fund')", "outline"
+        )}
+        ${findPot(LONDON_POT) ? "" : actionButton(
+          "+ London relocation", "openPotForm(null, 'London relocation')", "outline"
+        )}
+        ${actionButton("+ Create pot", "openPotForm()")}
+      </div>`
     )}
 
     <div class="metrics-grid">
@@ -5255,7 +5297,7 @@ function renderPots() {
       <div class="metric-card">
         <div class="metric-label">Total pot balance</div>
         <div class="metric-value">
-          ${displayAmount(total, "INR")}
+          ${displayAmount(total)}
         </div>
       </div>
 
@@ -5309,6 +5351,14 @@ function renderPots() {
 
                 <div class="goal-actions">
 
+                  ${EMERGENCY_POT.test(pot.name)
+                    ? actionButton("Work out target", "navigate('emergency')", "outline btn-small")
+                    : ""}
+
+                  ${LONDON_POT.test(pot.name)
+                    ? actionButton("Cost list", "navigate('relocation')", "outline btn-small")
+                    : ""}
+
                   <button
                     class="btn btn-small btn-primary"
                     onclick="openPotMovement('${pot.id}', 'deposit')"
@@ -5351,6 +5401,16 @@ function renderPots() {
 
     </section>
 
+    ${activeGoals().length ? `
+      <section class="card">
+        <h2>Older savings goals</h2>
+        <p class="muted">
+          You have ${activeGoals().length} saved before pots took over. Create a pot for each, then archive the goal.
+        </p>
+        ${actionButton("Open old goals", "navigate('goals')", "outline")}
+      </section>
+    ` : ""}
+
     <section class="card">
 
       <h2>Important: how pot transfers are recorded</h2>
@@ -5370,7 +5430,7 @@ function renderPots() {
    65. CREATE / EDIT POT FORM
 ========================================================= */
 
-function openPotForm(id = null) {
+function openPotForm(id = null, suggestedName = "") {
   const existing = id
     ? state.pots.find(item => item.id === id)
     : null;
@@ -5396,7 +5456,7 @@ function openPotForm(id = null) {
           <input
             id="potName"
             required
-            value="${escapeHTML(existing?.name || "")}"
+            value="${escapeHTML(existing?.name || suggestedName)}"
             placeholder="e.g. Emergency savings"
           >
         </div>
@@ -7289,8 +7349,11 @@ function renderEmergencyFund() {
   const content = $("pageContent");
   const fund = getEmergencyFund();
 
+  const pot = findPot(EMERGENCY_POT);
   const target = numberValue(fund.target_amount);
-  const current = numberValue(fund.current_amount);
+  const current = pot
+    ? convert(potBalance(pot.id), pot.currency, fund.currency) ?? 0
+    : 0;
   const monthlyExpenses = numberValue(fund.monthly_expenses);
 
   const remaining = Math.max(0, target - current);
@@ -7305,8 +7368,10 @@ function renderEmergencyFund() {
 
   content.innerHTML = `
     ${pageHeading(
-      "Emergency fund",
-      "Set a safety target and track how much you have saved."
+      "Emergency fund target",
+      pot
+        ? `Saving this sets the target on your "${pot.name}" pot.`
+        : "Create an Emergency fund pot to track savings against this target."
     )}
 
     <div class="metrics-grid">
@@ -7379,19 +7444,6 @@ function renderEmergencyFund() {
           </div>
 
           <div class="field">
-            <label>Current savings</label>
-
-            <input
-              id="emergencyCurrent"
-              type="number"
-              min="0"
-              step="0.01"
-              value="${current}"
-              required
-            >
-          </div>
-
-          <div class="field">
             <label>Monthly essential expenses</label>
 
             <input
@@ -7444,12 +7496,11 @@ function renderEmergencyFund() {
     </section>
   `;
 
-  $("emergencyFundForm").addEventListener("submit", event => {
+  $("emergencyFundForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     const data = {
       target_amount: numberValue($("emergencyTarget").value),
-      current_amount: numberValue($("emergencyCurrent").value),
       monthly_expenses: numberValue(
         $("emergencyMonthlyExpenses").value
       ),
@@ -7458,7 +7509,6 @@ function renderEmergencyFund() {
 
     if (
       data.target_amount < 0 ||
-      data.current_amount < 0 ||
       data.monthly_expenses < 0
     ) {
       toast("Amounts cannot be negative.");
@@ -7467,7 +7517,12 @@ function renderEmergencyFund() {
 
     savePlanningData("emergency_fund", data);
 
-    toast("Emergency fund updated.");
+    if (pot && data.target_amount > 0 &&
+        !(await setPotTarget(pot, data.target_amount, data.currency))) {
+      return;
+    }
+
+    toast("Emergency fund target saved.");
 
     renderEmergencyFund();
   });
@@ -7505,7 +7560,7 @@ function renderRelocation() {
   content.innerHTML = `
     ${pageHeading(
       "London relocation planner",
-      "Estimate your moving costs and track actual spending."
+      "Estimate your moving costs. Saving sets the total as your London pot target."
     )}
 
     <div class="metrics-grid">
@@ -7734,7 +7789,7 @@ function removeRelocationItem(index) {
   renderRelocation();
 }
 
-function saveRelocationPlan() {
+async function saveRelocationPlan() {
   const plan = collectRelocationForm();
 
   if (plan.items.some(item =>
@@ -7745,6 +7800,14 @@ function saveRelocationPlan() {
   }
 
   savePlanningData("relocation_plan", plan);
+
+  const pot = findPot(LONDON_POT);
+  const estimate = relocationTotals(plan).estimated;
+
+  if (pot && estimate > 0 &&
+      !(await setPotTarget(pot, estimate, plan.currency))) {
+    return;
+  }
 
   toast("Relocation plan saved.");
 
