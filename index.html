@@ -4,33 +4,118 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1422">
-  <meta name="description" content="Wealth Journal — Your private financial workspace.">
+
+  <meta
+    name="theme-color"
+    content="#0b1422"
+  >
+
+  <meta
+    name="description"
+    content="Wealth Journal — Your personal finance workspace. Track spending, manage budgets, plan savings and stay in control of your money."
+  >
+
+  <meta
+    name="application-name"
+    content="Wealth Journal"
+  >
+
+  <meta
+    name="apple-mobile-web-app-capable"
+    content="yes"
+  >
+
+  <meta
+    name="apple-mobile-web-app-status-bar-style"
+    content="black-translucent"
+  >
+
   <title>Wealth Journal | Personal Finance</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
 
+  <!-- Application icon -->
+  <link
+    rel="icon"
+    href="./dnb-wealth-management.png"
+    type="image/png"
+  >
+
+  <link
+    rel="apple-touch-icon"
+    href="./dnb-wealth-management.png"
+  >
+
+  <!-- Progressive Web App manifest -->
+  <link
+    rel="manifest"
+    href="./manifest.json"
+  >
+
+  <!-- Main stylesheet -->
+  <link
+    rel="stylesheet"
+    href="./styles.css"
+  >
+
+  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+  <link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin
+  >
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <!-- Excel import/export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
 </head>
 
 <body>
+
+  <!-- Main application container -->
   <div id="app">
+
     <div class="loading-screen">
-      <div class="brand-symbol">W</div>
-      <p>Preparing your financial workspace...</p>
+
+      <div class="brand-symbol">
+        W
+      </div>
+
+      <p>
+        Preparing your financial workspace...
+      </p>
+
     </div>
+
   </div>
 
-  <div id="toast" class="toast"></div>
 
+  <!-- Global notification container -->
+  <div
+    id="toast"
+    class="toast"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+
+  <!-- Application configuration -->
   <script src="./config.js"></script>
+
+
+  <!-- Main application logic -->
   <script src="./app.js"></script>
+
 </body>
 </html>
