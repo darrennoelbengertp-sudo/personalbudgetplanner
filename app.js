@@ -110,7 +110,7 @@ function dateLabel(date) {
 
 function setLoading(message = "Loading your workspace...") {
   $("app").innerHTML = `<div class="loading-screen">
-    <div class="brand-symbol">W</div><p>${escapeHTML(message)}</p>
+    <div class="brand-symbol">DNB</div><p>${escapeHTML(message)}</p>
   </div>`;
 }
 
@@ -120,7 +120,7 @@ function renderLogin() {
   $("app").innerHTML = `
     <main class="auth-page">
       <section class="auth-intro">
-        <div class="auth-brand">W &nbsp; WEALTH JOURNAL</div>
+        <img src="./dnb-wealth-management.png" alt="DNB Wealth Management" class="auth-logo">
         <div class="eyebrow">YOUR FINANCIAL LIFE, IN BALANCE</div>
         <h1>Build wealth.<br><em>Live well.</em><br>Think ahead.</h1>
         <p>A clearer relationship with money starts with understanding where you are and where you want to go.</p>
@@ -186,8 +186,7 @@ function renderShell() {
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-brand">
-          <div class="brand-symbol">W</div>
-          <strong>WEALTH JOURNAL</strong>
+          <img src="./dnb-wealth-management.png" alt="DNB Wealth Management" class="sidebar-logo">
         </div>
         <div class="nav-label">YOUR WORKSPACE</div>
         <nav id="desktopNav"></nav>
@@ -371,7 +370,7 @@ function showPinGate() {
   overlay.className = "pin-overlay";
   overlay.innerHTML = `
     <form class="pin-card" id="pinForm">
-      <div class="brand-symbol">W</div>
+      <img src="./dnb-wealth-management.png" alt="DNB Wealth Management" class="pin-logo">
       <h2 class="serif" style="margin-top:18px">Welcome back</h2>
       <p class="muted small">Enter your workspace PIN to continue.</p>
       <div class="field">
@@ -1336,7 +1335,7 @@ async function startApp(session) {
   } catch (error) {
     $("app").innerHTML = `
       <div class="loading-screen">
-        <div class="brand-symbol">W</div>
+        <div class="brand-symbol">DNB</div>
         <h2>We couldn't load your workspace.</h2>
         <p>${escapeHTML(error.message)}</p>
         <button class="btn btn-outline" onclick="location.reload()">Try again</button>
