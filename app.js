@@ -1,4 +1,3 @@
-
 /* =========================================================
    WEALTH JOURNAL
    COMBINED VERSION 2 + VERSION 3
@@ -380,7 +379,7 @@ function convert(amount, from, to) {
   return null;
 }
 
-function transactionValue(row, currency) {
+function transactionValue(row, currency = currentDisplayCurrency()) {
   if (row.currency === currency) {
     return numberValue(row.amount);
   }
@@ -395,7 +394,7 @@ function transactionValue(row, currency) {
   return convert(row.amount, row.currency, currency);
 }
 
-function incomeValue(row, currency) {
+function incomeValue(row, currency = currentDisplayCurrency()) {
   if (row.currency === currency) {
     return numberValue(row.amount);
   }
@@ -1687,362 +1686,244 @@ function formatSignedAmount(amount, currency = currentDisplayCurrency()) {
 function renderDashboard() {
   const content = $("pageContent");
 
-  const now = new Date();
   const month = today().slice(0, 7);
+  const currency = currentDisplayCurrency();
   const totals = getMonthTotals(month);
+  const transactions = getTransactionsByMonth(month);
+  const amountText = value => displayAmount(value, currency);
 
-  const previousDate = new Date(
-    now.getFullYear(),
-    now.getMonth() - 1,
-    1
-  );
+  /* Entries that cannot be converted are left out of totals, so say so. */
+  const skipped =
+    transactions.filter(t => transactionValue(t) === null).length +
+    getIncomeByMonth(month).filter(i => incomeValue(i) === null).length;
 
-  const previousMonth =
-    `${previousDate.getFullYear()}-${String(
-      previousDate.getMonth() + 1
-    ).padStart(2, "0")}`;
+  /* Budget */
+  const budget = monthBudgetTotal(month);
+  const budgetLeft = budget - totals.expenses;
+  const budgetUsed = budget > 0 ? totals.expenses / budget * 100 : 0;
+  const daysLeft =
+    Number(monthEnd().slice(8)) - Number(today().slice(8)) + 1;
+  const budgetTone =
+    budgetUsed >= 100 ? "red" : budgetUsed >= 80 ? "amber" : "";
 
-  const previousTotals = getMonthTotals(previousMonth);
-
-  const incomeChange =
-    previousTotals.income > 0
-      ? ((totals.income - previousTotals.income) /
-          previousTotals.income) * 100
-      : null;
-
-  const expenseChange =
-    previousTotals.expenses > 0
-      ? ((totals.expenses - previousTotals.expenses) /
-          previousTotals.expenses) * 100
-      : null;
-
-  const activeBudget = state.budgets.filter(item =>
-    String(item.budget_month || "").startsWith(month)
-  );
-
-  const budgetTotal = activeBudget.reduce(
-    (sum, item) => sum + numberValue(item.budget_amount),
-    0
-  );
-
-  const potTotal = state.pots
-    .filter(item => item.is_active)
-    .reduce(
-      (sum, item) => sum + numberValue(item.allocated_amount),
-      0
-    );
-
-  const goalsTotal = state.goals
-    .filter(item => item.is_active)
-    .reduce(
-      (sum, item) => sum + numberValue(item.current_amount),
-      0
-    );
-
-  const recentTransactions = [...state.transactions]
-    .sort((a, b) =>
-      String(b.transaction_date).localeCompare(
-        String(a.transaction_date)
-      )
-    )
-    .slice(0, 6);
+  /* Upcoming: overdue items plus the next 30 days */
+  const limit = new Date();
+  limit.setDate(limit.getDate() + 30);
+  const horizon = formatDate(limit);
 
   const upcoming = state.recurringOccurrences
-    .filter(item =>
-      item.status === "planned" &&
-      item.due_date >= today()
-    )
-    .sort((a, b) =>
-      String(a.due_date).localeCompare(String(b.due_date))
-    )
+    .filter(item => {
+      const rule = recurringRuleById(item.recurring_rule_id);
+
+      return rule &&
+        rule.is_active !== false &&
+        isOccurrenceOutstanding(item) &&
+        item.due_date <= horizon;
+    })
+    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
     .slice(0, 5);
 
+  /* Spending by category */
+  const byCategory = {};
+
+  transactions.forEach(item => {
+    const name = getTransactionCategory(item);
+    byCategory[name] = (byCategory[name] || 0) + (transactionValue(item) || 0);
+  });
+
+  const categories = Object.entries(byCategory)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  /* Savings */
+  const savingRows = [
+    ...activePots().map(pot => ({
+      name: pot.name,
+      kind: "Jupiter Pot",
+      saved: potBalance(pot.id),
+      target: numberValue(pot.target_amount),
+      currency: pot.currency || "INR"
+    })),
+    ...activeGoals().map(goal => ({
+      name: goal.name,
+      kind: "Goal",
+      saved: numberValue(goal.current_amount),
+      target: numberValue(goal.target_amount),
+      currency: goal.currency || "GBP"
+    }))
+  ];
+
+  const recent = state.transactions.slice(0, 6);
+
+  const panelHeading = (title, label, view) => `
+    <div class="card-heading">
+      <h2>${title}</h2>
+      <button class="btn btn-outline btn-small" onclick="navigate('${view}')">
+        ${label}
+      </button>
+    </div>
+  `;
+
+  const emptyLine = text => `<p class="dash-empty">${text}</p>`;
+
   content.innerHTML = `
-    ${pageHeading(
-      `${greeting()}, welcome back`,
-      `Here's your financial overview for ${monthLabel(month)}.`
-    )}
-
-    <div class="metrics-grid">
-
-      <div class="metric-card">
-        <div class="metric-label">Income this month</div>
-        <div class="metric-value">
-          ${displayAmount(totals.income)}
-        </div>
-        <div class="metric-note">
-          ${incomeChange === null
-            ? "No previous month comparison"
-            : `${incomeChange >= 0 ? "+" : ""}${incomeChange.toFixed(1)}% vs last month`}
-        </div>
+    <div class="page-heading">
+      <div>
+        <h1>Good ${greeting()}</h1>
+        <p>${monthLabel(today())}</p>
       </div>
 
-      <div class="metric-card">
-        <div class="metric-label">Expenses this month</div>
-        <div class="metric-value">
-          ${displayAmount(totals.expenses)}
-        </div>
-        <div class="metric-note">
-          ${expenseChange === null
-            ? "No previous month comparison"
-            : `${expenseChange >= 0 ? "+" : ""}${expenseChange.toFixed(1)}% vs last month`}
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Net savings</div>
-        <div class="metric-value">
-          ${displayAmount(totals.net)}
-        </div>
-        <div class="metric-note">
-          Income minus recorded expenses
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Money in Jupiter Pots</div>
-        <div class="metric-value">
-          ${displayAmount(potTotal, "INR")}
-        </div>
-        <div class="metric-note">
-          ${state.pots.filter(item => item.is_active).length} active pots
-        </div>
-      </div>
-
-    </div>
-
-    <div class="dashboard-grid">
-
-      <section class="card">
-
-        <div class="card-heading">
-          <div>
-            <h2>Monthly spending</h2>
-            <p class="muted">Your expenses this month.</p>
-          </div>
-
-          <button
-            class="btn btn-outline btn-small"
-            onclick="navigate('analytics')"
-          >
-            View reports
-          </button>
-        </div>
-
-        <div class="chart-container">
-          <canvas id="dashboardChart"></canvas>
-        </div>
-
-      </section>
-
-      <section class="card">
-
-        <div class="card-heading">
-          <div>
-            <h2>Monthly budget</h2>
-            <p class="muted">Your planned spending.</p>
-          </div>
-
-          <button
-            class="btn btn-outline btn-small"
-            onclick="navigate('budgets')"
-          >
-            View budget
-          </button>
-        </div>
-
-        <div class="metric-value">
-          ${displayAmount(budgetTotal)}
-        </div>
-
-        <p class="muted">
-          Total budget entered for this month
-        </p>
-
-        <div class="progress-track">
-          <div
-            class="progress-fill"
-            style="width:${budgetTotal > 0
-              ? Math.min(100, totals.expenses / budgetTotal * 100)
-              : 0}%"
-          ></div>
-        </div>
-
-        <p class="small muted">
-          ${budgetTotal > 0
-            ? `${Math.max(0, 100 - totals.expenses / budgetTotal * 100).toFixed(1)}% of budget remaining`
-            : "Add a monthly budget to start tracking."}
-        </p>
-
-        <div class="divider"></div>
-
-        <p class="muted">
-          Savings goals currently hold
-          <strong>${displayAmount(goalsTotal)}</strong>.
-        </p>
-
-        <button
-          class="btn btn-outline btn-block"
-          onclick="navigate('goals')"
-        >
-          View savings goals
+      <div class="page-heading-actions">
+        <button class="btn btn-outline" onclick="openIncomeForm()">
+          + Add income
         </button>
-
-      </section>
-
-    </div>
-
-    <div class="dashboard-grid">
-
-      <section class="card">
-
-        <div class="card-heading">
-          <div>
-            <h2>Recent transactions</h2>
-            <p class="muted">Your latest recorded expenses.</p>
-          </div>
-
-          <button
-            class="btn btn-outline btn-small"
-            onclick="navigate('transactions')"
-          >
-            View all
-          </button>
-        </div>
-
-        ${recentTransactions.length
-          ? renderTransactionTable(recentTransactions, false)
-          : emptyState(
-              "No transactions yet",
-              "Add your first expense to start tracking."
-            )}
-
-        <button
-          class="btn btn-primary btn-block"
-          onclick="openTransactionForm()"
-        >
+        <button class="btn btn-primary" onclick="openTransactionForm()">
           + Add expense
         </button>
+      </div>
+    </div>
 
+    <section class="card card-highlight dash-summary">
+
+      <div class="dash-figures">
+        <div>
+          <div class="metric-label">Left over this month</div>
+          <div class="dash-hero ${totals.net < 0 ? "red" : ""}">
+            ${amountText(totals.net)}
+          </div>
+        </div>
+
+        <div>
+          <div class="metric-label">Money in</div>
+          <div class="metric-value green">${amountText(totals.income)}</div>
+        </div>
+
+        <div>
+          <div class="metric-label">Money out</div>
+          <div class="metric-value">${amountText(totals.expenses)}</div>
+        </div>
+      </div>
+
+      <div class="dash-budget">
+        ${budget > 0 ? `
+          <div class="row-between flex-wrap">
+            <span>
+              ${amountText(totals.expenses)} spent of ${amountText(budget)} budget
+            </span>
+            <strong class="${budgetTone}">
+              ${budgetLeft >= 0
+                ? `${amountText(budgetLeft / daysLeft)} a day for ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`
+                : `${amountText(-budgetLeft)} over budget`}
+            </strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill ${budgetTone}"
+              style="width:${Math.min(100, budgetUsed)}%"></div>
+          </div>
+        ` : `
+          <div class="row-between flex-wrap">
+            <span class="muted">No budget set for this month.</span>
+            <button class="btn btn-outline btn-small" onclick="navigate('budgets')">
+              Set budget
+            </button>
+          </div>
+        `}
+      </div>
+
+      ${skipped ? `
+        <p class="small amber">
+          Not included in totals: ${skipped} ${skipped === 1 ? "entry" : "entries"} with no exchange rate.
+        </p>
+      ` : ""}
+
+    </section>
+
+    <div class="dashboard-grid">
+
+      <section class="card">
+        ${panelHeading("Due in the next 30 days", "Manage", "recurring")}
+
+        ${upcoming.length ? upcoming.map(item => {
+          const rule = recurringRuleById(item.recurring_rule_id);
+          const isIncome = rule.rule_type === "income";
+          const overdue = item.due_date < today();
+
+          return `
+            <div class="payment-item">
+              <div>
+                <div class="payment-description">${escapeHTML(rule.description)}</div>
+                <div class="payment-date ${overdue ? "red" : ""}">
+                  ${overdue ? "Overdue, was due " : ""}${dateLabel(item.due_date)}
+                </div>
+              </div>
+              <div class="payment-amount ${isIncome ? "green" : ""}">
+                ${isIncome ? "+" : ""}${displayAmount(item.amount, item.currency)}
+              </div>
+            </div>
+          `;
+        }).join("") : emptyLine("Nothing due.")}
       </section>
 
       <section class="card">
+        ${panelHeading("Where it went", "Reports", "analytics")}
 
-        <div class="card-heading">
-          <div>
-            <h2>Upcoming payments</h2>
-            <p class="muted">Your planned recurring payments.</p>
-          </div>
-
-          <button
-            class="btn btn-outline btn-small"
-            onclick="navigate('calendar')"
-          >
-            Calendar
-          </button>
-        </div>
-
-        ${upcoming.length
-          ? `
-            <div class="upcoming-list">
-              ${upcoming.map(item => `
-                <div class="upcoming-item">
-
-                  <div>
-                    <strong>
-                      ${escapeHTML(
-                        state.recurringRules.find(
-                          rule => rule.id === item.recurring_rule_id
-                        )?.description || "Payment"
-                      )}
-                    </strong>
-
-                    <div class="small muted">
-                      ${formatDate(item.due_date)}
-                    </div>
-                  </div>
-
-                  <strong>
-                    ${displayAmount(item.amount, item.currency)}
-                  </strong>
-
-                </div>
-              `).join("")}
+        ${categories.length ? categories.map(([name, value]) => `
+          <div class="progress-section">
+            <div class="progress-label">
+              <span>${escapeHTML(name)}</span>
+              <strong>${amountText(value)}</strong>
             </div>
-          `
-          : emptyState(
-              "No upcoming payments",
-              "Your planned recurring payments will appear here."
-            )}
+            <div class="progress-track">
+              <div class="progress-fill"
+                style="width:${totals.expenses > 0 ? value / totals.expenses * 100 : 0}%"></div>
+            </div>
+          </div>
+        `).join("") : emptyLine("No expenses this month.")}
+      </section>
 
-        <button
-          class="btn btn-outline btn-block"
-          onclick="navigate('recurring')"
-        >
-          Manage recurring payments
-        </button>
+      <section class="card">
+        ${panelHeading("Recent expenses", "View all", "transactions")}
 
+        ${recent.length ? recent.map(item => `
+          <div class="payment-item">
+            <div>
+              <div class="payment-description">${escapeHTML(item.description || "Expense")}</div>
+              <div class="payment-date">
+                ${dateLabel(item.transaction_date)}, ${escapeHTML(getTransactionCategory(item))}
+              </div>
+            </div>
+            <div class="payment-amount">
+              ${displayAmount(item.amount, item.currency)}
+            </div>
+          </div>
+        `).join("") : emptyLine("No expenses recorded yet.")}
+      </section>
+
+      <section class="card">
+        ${panelHeading("Savings", "Pots", "pots")}
+
+        ${savingRows.length ? savingRows.map(row => `
+          <div class="progress-section">
+            <div class="progress-label">
+              <span>${escapeHTML(row.name)} <span class="muted">${row.kind}</span></span>
+              <strong>
+                ${displayAmount(row.saved, row.currency)}${row.target > 0
+                  ? ` of ${displayAmount(row.target, row.currency)}`
+                  : ""}
+              </strong>
+            </div>
+            ${row.target > 0 ? `
+              <div class="progress-track">
+                <div class="progress-fill green"
+                  style="width:${Math.min(100, row.saved / row.target * 100)}%"></div>
+              </div>
+            ` : ""}
+          </div>
+        `).join("") : emptyLine("No pots or goals yet.")}
       </section>
 
     </div>
   `;
-
-  renderDashboardChart();
-}
-
-/* =========================================================
-   27. DASHBOARD CHART
-========================================================= */
-
-function renderDashboardChart() {
-  const canvas = $("dashboardChart");
-
-  if (!canvas || typeof Chart === "undefined") return;
-
-  if (state.chart) {
-    state.chart.destroy();
-    state.chart = null;
-  }
-
-  const month = today().slice(0, 7);
-
-  const transactions = getTransactionsByMonth(month);
-
-  const grouped = {};
-
-  transactions.forEach(item => {
-    const name = getTransactionCategory(item);
-
-    grouped[name] = (grouped[name] || 0) +
-      transactionValue(item);
-  });
-
-  const labels = Object.keys(grouped);
-  const values = Object.values(grouped);
-
-  state.chart = new Chart(canvas, {
-    type: "doughnut",
-
-    data: {
-      labels,
-      datasets: [{
-        data: values,
-        borderWidth: 0,
-        hoverOffset: 5
-      }]
-    },
-
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-
-      plugins: {
-        legend: {
-          position: "bottom"
-        }
-      }
-    }
-  });
 }
 
 /* =========================================================
@@ -2059,14 +1940,7 @@ function renderMonthlySummary() {
     ? totals.net / totals.income * 100
     : 0;
 
-  const budgetTotal = state.budgets
-    .filter(item =>
-      String(item.budget_month || "").startsWith(month)
-    )
-    .reduce(
-      (sum, item) => sum + numberValue(item.budget_amount),
-      0
-    );
+  const budgetTotal = monthBudgetTotal(month);
 
   const upcomingTotal = state.recurringOccurrences
     .filter(item =>
@@ -4267,6 +4141,29 @@ function spendingForMonth(month) {
     );
 }
 
+function budgetAmountIn(budget) {
+  if (!budget) return 0;
+
+  return convert(
+    budget.budget_amount,
+    budget.currency || "GBP",
+    currentDisplayCurrency()
+  ) ?? 0;
+}
+
+/* The overall budget wins. Category budgets are only summed without one. */
+function monthBudgetTotal(month) {
+  const rows = state.budgets.filter(item =>
+    String(item.budget_month || "").startsWith(month.slice(0, 7))
+  );
+
+  const overall = rows.find(item => !item.category_id);
+
+  if (overall) return budgetAmountIn(overall);
+
+  return rows.reduce((sum, item) => sum + budgetAmountIn(item), 0);
+}
+
 function budgetProgress(spent, budget) {
   if (budget <= 0) return 0;
   return Math.min(100, spent / budget * 100);
@@ -4288,7 +4185,7 @@ function renderBudgets() {
 
   const overall = budgets.find(item => !item.category_id);
 
-  const overallAmount = numberValue(overall?.budget_amount);
+  const overallAmount = budgetAmountIn(overall);
   const actualSpending = spendingForMonth(month);
 
   const categoryBudgets = budgets.filter(item => item.category_id);
@@ -4304,9 +4201,9 @@ function renderBudgets() {
       id: item.id,
       categoryId: item.category_id,
       name: category?.name || "Category",
-      budget: numberValue(item.budget_amount),
+      budget: budgetAmountIn(item),
       spent,
-      remaining: numberValue(item.budget_amount) - spent
+      remaining: budgetAmountIn(item) - spent
     };
   });
 
@@ -4365,7 +4262,7 @@ function renderBudgets() {
               min="0"
               step="0.01"
               required
-              value="${overallAmount || ""}"
+              value="${overall?.budget_amount ?? ""}"
               placeholder="Enter amount"
             >
           </div>
@@ -7894,11 +7791,7 @@ function budgetWarnings() {
       })
       .reduce((sum, item) => sum + transactionValue(item), 0);
 
-    const budgetAmount = convert(
-      numberValue(budget.budget_amount),
-      budget.currency,
-      state.settings?.base_currency || "GBP"
-    );
+    const budgetAmount = budgetAmountIn(budget);
 
     if (budgetAmount <= 0) return;
 
