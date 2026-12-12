@@ -1319,6 +1319,7 @@ function downloadBlob(content, filename, type) {
 
 /* ---------------- STARTUP ---------------- */
 
+
 async function startApp(session) {
   state.user = session.user;
   setLoading();
@@ -1326,8 +1327,12 @@ async function startApp(session) {
   try {
     await ensureSettings();
     await seedCategories();
-    await refreshData();
+
+    // Create the workspace elements before refreshing data.
     renderShell();
+
+    // refreshData() updates elements created by renderShell().
+    await refreshData();
 
     if (!maybeRequirePin()) {
       navigate("dashboard");
@@ -1343,6 +1348,7 @@ async function startApp(session) {
     console.error(error);
   }
 }
+
 
 async function boot() {
   if (!db) {
