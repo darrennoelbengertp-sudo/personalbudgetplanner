@@ -1951,8 +1951,155 @@ textarea:focus-visible {
   }
 }
 
+
+/* =========================================================
+   38. UK / INDIA, CALENDAR AND PHONE LAYOUT
+========================================================= */
+
+.country-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  max-width: 420px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.country-toggle button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.country-toggle button.active {
+  background: var(--gold);
+  color: #172033;
+  font-weight: 700;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.refund-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.cal-day {
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+}
+
+.cal-day.today {
+  border-color: var(--gold);
+}
+
+.cal-day.selected {
+  background: rgba(217,187,123,.22);
+  border-color: var(--gold);
+}
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.cal-dots .legend-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.legend-dot.planned {
+  background: var(--blue);
+}
+
+.more-group .nav-link {
+  min-height: 48px;
+  font-size: 15px;
+}
+
 @media (max-width: 760px) {
-  .mobile-menu {
-    grid-template-columns: repeat(6, 1fr);
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* stops iPhone zooming into fields */
+  }
+
+  .btn-small {
+    min-height: 40px;
+    font-size: 12px;
+  }
+
+  .topbar #rateLabel {
+    display: none;
+  }
+
+  .mobile-menu button {
+    min-height: 48px;
+    font-size: 11px;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+    width: 100%;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+  }
+
+  td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  td input {
+    max-width: 62%;
   }
 }
