@@ -1,20 +1,26 @@
-
-const CACHE_NAME = "wealth-journal-v1";
+const CACHE_NAME = "wealth-journal-v2";
 
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
+  "./ios.css",
   "./config.js",
   "./app.js",
+  "./stage2.js",
+  "./stage3.js",
+  "./stage4.js",
+  "./stage5.js",
   "./manifest.json",
-  "./icon.svg"
+  "./dnb-icon.png",
+  "./dnb-wealth-management.png"
 ];
 
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_FILES))
+      // One missing file must never stop the app from installing.
+      .then(cache => Promise.allSettled(APP_FILES.map(file => cache.add(file))))
       .then(() => self.skipWaiting())
   );
 });
