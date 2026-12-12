@@ -9493,3 +9493,42 @@ window.WealthJournal = {
    END OF PART 8
    END OF APP.JS ADDITIONAL FEATURES
 ========================================================= */
+
+/* =====================================================
+   APPLICATION STARTUP — INITIALISE ON PAGE LOAD
+===================================================== */
+
+(async function bootWealthJournal() {
+  try {
+    if (!db) {
+      throw new Error("Supabase client is not configured. Check config.js.");
+    }
+
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    if (data?.session?.user) {
+      await startApp(data.session);
+    } else {
+      renderAuth();
+    }
+
+  } catch (error) {
+    console.error("Wealth Journal initialisation error:", error);
+
+    const app = $("app");
+
+    if (app) {
+      app.innerHTML = `
+        <div class="loading-screen">
+          <h2>Unable to start Wealth Journal</h2>
+          <p>${escapeHTML(error.message || "Unknown error")}</p>
+          <button class="btn btn-outline" onclick="location.reload()">
+            Retry
+          </button>
+        </div>
+      `;
+    }
+  }
+})();
