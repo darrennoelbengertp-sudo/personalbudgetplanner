@@ -1,4 +1,3 @@
-
 /* =====================================================
    WEALTH JOURNAL — VERSION 1
    Supabase-backed personal finance workspace
@@ -349,7 +348,6 @@ async function hashPin(pin, salt) {
 
   return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
-
 async function makePinHash(pin) {
   const salt = crypto.randomUUID();
   const hash = await hashPin(pin, salt);
@@ -628,12 +626,7 @@ function renderTransactions() {
             </div>
             <div class="field">
               <label>Payment method</label>
-              <select id="txMethod">
-  <option value="card">Card</option>
-  <option value="cash">Cash</option>
-  <option value="bank_transfer">Bank transfer</option>
-  <option value="other">Other</option>
-</select>
+              <select id="txMethod"><option value="card">Card</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select>
             </div>
             <div class="field">
               <label>Location mode</label>
@@ -703,7 +696,7 @@ function resetTransactionForm() {
   $("transactionForm").reset();
   $("txDate").value = today();
   $("txLocation").value = state.settings.entry_mode;
-  $("txCurrency").value = state.settings.entry_mode === "Delhi" ? "INR" : "GBP";
+     $("txCurrency").value = state.settings.entry_mode === "Delhi" ? "INR" : "GBP";
   $("txFormTitle").textContent = "Add an expense";
   $("txSubmit").textContent = "Save expense";
   $("txCancel").classList.add("hidden");
@@ -719,7 +712,7 @@ function editTransaction(id) {
   $("txCurrency").value = t.currency;
   $("txCategory").value = t.category_id || "";
   $("txDate").value = t.transaction_date;
-  $("txMethod").value = t.payment_method || "Card";
+  $("txMethod").value = t.payment_method || "card";
   $("txLocation").value = t.location_mode || "London";
   $("txPhase").value = t.phase || "";
   $("txNotes").value = t.notes || "";
@@ -788,7 +781,7 @@ async function saveTransaction(e) {
     if (result.error) throw result.error;
 
     if (!state.editingTransaction && $("txJupiter").checked) {
-      if (currency !== "GBP" || $("txMethod").value !== "Card" || $("txLocation").value !== "London") {
+      if (currency !== "GBP" || $("txMethod").value !== "card" || $("txLocation").value !== "London") {
         toast("Expense saved. Jupiter refund estimate was not created: select a GBP card purchase in London.");
       } else {
         await createForexRefund(row);
@@ -1053,7 +1046,6 @@ function renderRefunds() {
 }
 
 /* ---------------- ANALYTICS ---------------- */
-
 function renderAnalytics() {
   const currency = state.settings.display_currency;
   const start = monthStart();
@@ -1324,7 +1316,6 @@ function downloadBlob(content, filename, type) {
 
 /* ---------------- STARTUP ---------------- */
 
-
 async function startApp(session) {
   state.user = session.user;
   setLoading();
@@ -1332,11 +1323,7 @@ async function startApp(session) {
   try {
     await ensureSettings();
     await seedCategories();
-
-    // Create the workspace elements before refreshing data.
     renderShell();
-
-    // refreshData() updates elements created by renderShell().
     await refreshData();
 
     if (!maybeRequirePin()) {
@@ -1353,7 +1340,6 @@ async function startApp(session) {
     console.error(error);
   }
 }
-
 
 async function boot() {
   if (!db) {
