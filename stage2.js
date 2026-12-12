@@ -235,6 +235,45 @@
     }
   };
 
+  /* ---------- Delete (hide) an empty pot ---------- */
+  const basePots = renderPots;
+  renderPots = () => {
+    basePots();
+    if (!activePots().length) return;
+    $("pageContent").insertAdjacentHTML("beforeend", `
+      <section class="card">
+        <h2>Delete a pot</h2>
+        ${activePots().map(p => `
+          <div class="payment-item">
+            <div class="payment-description">${escapeHTML(p.name)}, ${displayAmount(potBalance(p.id), p.currency)}</div>
+            <button class="btn btn-outline btn-small" data-delete-pot="${p.id}">Delete</button>
+          </div>`).join("")}
+      </section>`);
+    document.querySelectorAll("[data-delete-pot]").forEach(button => button.onclick = async () => {
+      const id = button.dataset.deletePot;
+      if (potBalance(id) > 0) return toast("Withdraw the money from this pot first.");
+      if (!window.confirm("Delete this pot?")) return;
+      const result = await db.from("pots").update({ is_active: false }).eq("id", id);
+      if (result.error) return toast(result.error.message);
+      await refreshData();
+      navigate("pots", false);
+    });
+  };
+
+  /* ---------- Ignore a second tap while a save is running ---------- */
+  let busy = false;
+  const once = save => async (...args) => {
+    if (busy) return;
+    busy = true;
+    try { return await save(...args); } finally { busy = false; }
+  };
+  savePot = once(savePot);
+  savePotMovement = once(savePotMovement);
+  saveRecurringRule = once(saveRecurringRule);
+  saveTransaction = once(saveTransaction);
+  saveIncome = once(saveIncome);
+  saveGoal = once(saveGoal);
+
   /* If app.js had already started before this file loaded, load now. */
   db.auth.getSession().then(async ({ data }) => {
     if (!data.session) return;
