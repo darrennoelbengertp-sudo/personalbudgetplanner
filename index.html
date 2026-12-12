@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
   <meta
     name="theme-color"
@@ -29,18 +29,21 @@
     content="black-translucent"
   >
 
+  <meta name="apple-mobile-web-app-title" content="Wealth Journal">
+  <meta name="format-detection" content="telephone=no">
+
   <title>Wealth Journal | Personal Finance</title>
 
   <!-- Application icon -->
   <link
     rel="icon"
-    href="./dnb-wealth-management.png"
+    href="./dnb-icon.png"
     type="image/png"
   >
 
   <link
     rel="apple-touch-icon"
-    href="./dnb-wealth-management.png"
+    href="./dnb-icon.png"
   >
 
   <!-- Progressive Web App manifest -->
@@ -119,7 +122,14 @@
   <script src="./app.js"></script>
   <script src="./stage2.js"></script>
   <script src="./stage3.js"></script>
+  <script src="./stage4.js"></script>
   <script src="./stage5.js"></script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
 
 </body>
 </html>
