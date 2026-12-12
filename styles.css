@@ -85,11 +85,14 @@ p { line-height: 1.6; }
     linear-gradient(145deg, #15243a, #0b1422);
 }
 
-.auth-brand {
-  letter-spacing: 4px;
-  font-size: 12px;
-  color: var(--gold);
-  margin-bottom: 55px;
+.auth-logo {
+  display: block;
+  width: min(100%, 390px);
+  height: auto;
+  object-fit: contain;
+  object-position: left center;
+  margin: 0 0 42px;
+  border-radius: 8px;
 }
 
 .auth-intro h1 {
@@ -220,16 +223,25 @@ textarea { min-height: 85px; resize: vertical; }
   padding: 0 9px 30px;
 }
 
-.sidebar-brand .brand-symbol {
-  width: 39px;
-  height: 39px;
-  font-size: 23px;
-  margin: 0;
+.sidebar-logo {
+  display: block;
+  width: 100%;
+  max-width: 190px;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
-.sidebar-brand strong {
-  font-size: 12px;
-  letter-spacing: 2px;
+.sidebar-brand {
+  padding: 0 4px 30px;
+}
+
+.pin-logo {
+  display: block;
+  width: min(100%, 250px);
+  height: auto;
+  margin: 0 auto 18px;
+  border-radius: 7px;
 }
 
 .nav-label {
@@ -450,7 +462,9 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 760px) {
   .auth-page { display: flex; flex-direction: column; }
   .auth-intro { padding: 22px 23px 16px; }
-  .auth-brand { margin-bottom: 22px; }
+  .auth-logo { width: min(100%, 260px); margin-bottom: 22px; }
+  .sidebar-logo { max-width: 150px; }
+  .pin-logo { width: min(100%, 220px); }
   .auth-intro h1 { font-size: 38px; margin-bottom: 8px; }
   .auth-intro p { font-size: 12px; margin: 0; }
   .auth-visual { display: none; }
