@@ -274,6 +274,23 @@
   saveIncome = once(saveIncome);
   saveGoal = once(saveGoal);
 
+  /* ---------- Full reset also clears accounts and planning data ---------- */
+  const baseReset = resetAllFinancialData;
+  resetAllFinancialData = async () => {
+    const before = state.view;
+    await baseReset();
+    if (before === "dashboard" || state.view !== "dashboard") return; /* cancelled or failed */
+    const uid = state.user.id;
+    for (const table of ["accounts", "planning_data"]) {
+      const result = await db.from(table).delete().eq("user_id", uid);
+      if (result.error) return toast(`Could not reset ${table}: ${result.error.message}`);
+    }
+    Object.keys(localStorage).filter(key => key.startsWith(prefix(uid)))
+      .forEach(key => localStorage.removeItem(key));
+    await refreshData();
+    navigate("dashboard", false);
+  };
+
   /* If app.js had already started before this file loaded, load now. */
   db.auth.getSession().then(async ({ data }) => {
     if (!data.session) return;
