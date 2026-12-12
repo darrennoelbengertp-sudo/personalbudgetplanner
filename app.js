@@ -1478,7 +1478,7 @@ function renderPage(view) {
     recurring: renderRecurring,
     calendar: renderCalendar,
     forecast: renderForecast,
-    emergency: renderEmergency,
+    emergency: renderEmergencyFund,
     relocation: renderRelocation,
 
     summary: renderMonthlySummary,
