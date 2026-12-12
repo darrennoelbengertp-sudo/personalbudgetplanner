@@ -1950,3 +1950,9 @@ textarea:focus-visible {
     padding: 3px;
   }
 }
+
+@media (max-width: 760px) {
+  .mobile-menu {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
