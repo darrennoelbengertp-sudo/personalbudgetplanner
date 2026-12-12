@@ -1,4 +1,4 @@
-const CACHE_NAME = "wealth-journal-v2";
+const CACHE_NAME = "wealth-journal-v4";
 
 const APP_FILES = [
   "./",
@@ -11,6 +11,8 @@ const APP_FILES = [
   "./stage3.js",
   "./stage4.js",
   "./stage5.js",
+  "./stage6.js",
+  "./stage7.js",
   "./manifest.json",
   "./dnb-icon.png",
   "./dnb-wealth-management.png"
@@ -56,4 +58,14 @@ self.addEventListener("fetch", event => {
       return cached || caches.match("./index.html");
     })
   );
+});
+
+self.addEventListener("push", event => {
+  const data = event.data ? event.data.json() : {};
+  event.waitUntil(self.registration.showNotification(data.title || "Wealth Journal",
+    { body: data.body || "", icon: "./dnb-icon.png" }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("./"));
 });
