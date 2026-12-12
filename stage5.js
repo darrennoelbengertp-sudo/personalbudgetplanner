@@ -58,7 +58,10 @@
   }
   async function syncPin() {
     const uid = await currentUserId();
-    if (!uid) { clearCache(); return "signedout"; }
+    if (!uid) {
+      if (!navigator.onLine) return getCache() ? "set" : "unknown"; /* no signal: keep the PIN */
+      clearCache(); return "signedout";
+    }
     const r = await db.from("app_settings").select("pin_hash,pin_salt").eq("user_id", uid).maybeSingle();
     if (r.error) return getCache() ? "set" : "unknown";
     if (r.data && r.data.pin_hash && r.data.pin_salt) {
