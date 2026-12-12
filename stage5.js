@@ -237,6 +237,8 @@
   });
   window.addEventListener("pageshow", e => { if (e.persisted) lockNow(); });
 
+  window.wjUnlock = unlockUI;
+
   /* Lock straight away on open if a PIN exists, before any data shows. */
   if (getCache()) { locked = true; root.classList.add("xm-locked"); }
 
