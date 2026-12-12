@@ -1485,9 +1485,9 @@ function renderPage(view) {
     warnings: renderWarnings,
     search: renderSearch,
     comparison: renderComparison,
-    backup: renderBackup,
+    backup: renderDataManagement,
 
-    settings: renderSettings,
+    settings: renderApplicationSettings,
     dataManagement: renderDataManagement
   };
 
