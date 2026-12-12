@@ -1156,3 +1156,99 @@ html, body {
     padding-top: 10px;
   }
 }
+
+/* MOBILE LOGIN-FIRST EXPERIENCE */
+
+@media (max-width: 760px) {
+
+  /* Compact introduction */
+  .visual-panel {
+    padding: 13px 20px 5px;
+  }
+
+  .brand-mark {
+    width: 29px;
+    height: 29px;
+  }
+
+  .hero-copy {
+    margin-top: 17px;
+  }
+
+  .hero-copy .eyebrow {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+  }
+
+  .hero-copy h1 {
+    font-size: 32px;
+    line-height: 1.05;
+    margin: 9px 0 5px;
+    letter-spacing: -.8px;
+  }
+
+  /* Remove introductory paragraph on phones */
+  .hero-copy p {
+    display: none;
+  }
+
+  /* Chart already hidden; keep it that way */
+  .visual-chart,
+  .floating-card,
+  .visual-footer {
+    display: none !important;
+  }
+
+  /* Remove decorative login header */
+  .login-top {
+    display: none;
+  }
+
+  .login-panel {
+    padding: 8px 20px 18px;
+  }
+
+  .login-content {
+    margin: 10px auto 8px;
+  }
+
+  .login-emblem {
+    display: none;
+  }
+
+  .login-content h2 {
+    font-size: 27px;
+    line-height: 1.1;
+    margin: 8px 0;
+  }
+
+  .login-description {
+    font-size: 11px;
+    margin-bottom: 15px;
+  }
+
+  .login-content label {
+    margin-bottom: 6px;
+  }
+
+  .login-content input {
+    height: 42px;
+  }
+
+  .password-heading {
+    margin-top: 12px;
+  }
+
+  .sign-in-button {
+    min-height: 45px;
+    height: 45px;
+    margin-top: 16px;
+  }
+
+  /* Remove non-essential content below the button */
+  .login-divider,
+  .privacy-note,
+  .login-bottom {
+    display: none !important;
+  }
+}
