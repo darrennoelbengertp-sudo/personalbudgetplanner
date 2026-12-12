@@ -1,4 +1,4 @@
-const CACHE_NAME = "wealth-journal-v5";
+const CACHE_NAME = "wealth-journal-v6";
 
 const APP_FILES = [
   "./",
@@ -14,6 +14,10 @@ const APP_FILES = [
   "./stage6.js",
   "./stage7.js",
   "./stage8.js",
+  "./stage9.js",
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+  "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js",
+  "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
   "./manifest.json",
   "./dnb-icon.png",
   "./dnb-wealth-management.png"
@@ -44,6 +48,11 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
 
   // Never cache Supabase requests or external API data.
+  /* Libraries are served from the phone so the app can start offline. */
+  if (url.hostname === "cdn.jsdelivr.net") {
+    event.respondWith(caches.match(request).then(hit => hit || fetch(request)));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   if (request.method !== "GET") return;
 
