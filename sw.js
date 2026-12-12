@@ -1,4 +1,4 @@
-const CACHE_NAME = "wealth-journal-v4";
+const CACHE_NAME = "wealth-journal-v5";
 
 const APP_FILES = [
   "./",
@@ -13,6 +13,7 @@ const APP_FILES = [
   "./stage5.js",
   "./stage6.js",
   "./stage7.js",
+  "./stage8.js",
   "./manifest.json",
   "./dnb-icon.png",
   "./dnb-wealth-management.png"
