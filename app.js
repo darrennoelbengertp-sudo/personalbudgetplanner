@@ -628,7 +628,12 @@ function renderTransactions() {
             </div>
             <div class="field">
               <label>Payment method</label>
-              <select id="txMethod"><option>Card</option><option>Cash</option><option>Bank transfer</option><option>Other</option></select>
+              <select id="txMethod">
+  <option value="card">Card</option>
+  <option value="cash">Cash</option>
+  <option value="bank_transfer">Bank transfer</option>
+  <option value="other">Other</option>
+</select>
             </div>
             <div class="field">
               <label>Location mode</label>
