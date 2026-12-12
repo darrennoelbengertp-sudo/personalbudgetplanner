@@ -84,6 +84,7 @@ const DEFAULT_CATEGORIES = [
 
 const TITLES = {
   dashboard: "Overview",
+  more: "More",
   transactions: "Transactions",
   income: "Income",
   categories: "Categories",
@@ -104,10 +105,10 @@ const TITLES = {
   warnings: "Warnings and reminders",
   search: "Search",
   comparison: "Monthly comparison",
-  backup: "Backup and restore",
+  backup: "Backup and data",
 
   settings: "Settings",
-  dataManagement: "Data management"
+  dataManagement: "Backup and data"
 };
 
 /* =========================================================
@@ -154,9 +155,7 @@ const NAVIGATION = [
       ["categories", "▦", "Categories"],
       ["subscriptions", "↻", "Subscriptions"],
       ["refunds", "↩", "Forex refunds"],
-      ["backup", "⇧", "Backup and restore"],
-      ["dataManagement", "⚙", "Data management"],
-      ["settings", "⚙", "Settings"]
+      ["backup", "⇧", "Backup and data"]
     ]
   }
 ];
@@ -256,7 +255,7 @@ function monthLabel(date) {
 
 function money(
   value,
-  currency = state.settings?.display_currency || "GBP"
+  currency = currentDisplayCurrency()
 ) {
   const number = Number(value || 0);
 
@@ -304,6 +303,8 @@ function toast(message) {
 }
 
 function setLoading(message = "Loading your workspace...") {
+  if (typeof message === "boolean") return;
+
   const app = $("app");
   if (!app) return;
 
@@ -377,15 +378,21 @@ function convert(amount, from, to) {
 }
 
 function transactionValue(row, currency = currentDisplayCurrency()) {
-  if (row.currency === currency) {
-    return numberValue(row.amount);
-  }
+  /* Money that will be paid back is not spending. */
+  if (row.transaction_type === "internal_transfer") return 0;
 
-  if (
-    row.converted_currency === currency &&
-    row.converted_amount != null
-  ) {
-    return numberValue(row.converted_amount);
+  /* converted_amount is the real rupee cost, including charges. */
+  if (row.converted_currency === "INR" && row.converted_amount != null) {
+    const cost = numberValue(row.converted_amount);
+
+    if (currency === "INR") return cost;
+
+    if (currency === "GBP") {
+      const rate = numberValue(row.exchange_rate) || currentRate();
+      return rate ? cost / rate : null;
+    }
+
+    return null;
   }
 
   return convert(row.amount, row.currency, currency);
@@ -682,7 +689,10 @@ async function refreshData() {
     });
 
     state.categories = requests[0].data || [];
-    state.transactions = requests[1].data || [];
+    state.transactions = (requests[1].data || []).map(row => ({
+      ...row,
+      description: row.notes
+    }));
     state.income = requests[2].data || [];
     state.subscriptions = requests[3].data || [];
     state.refunds = requests[4].data || [];
@@ -1055,6 +1065,11 @@ async function startApp(session) {
 
     await refreshData();
 
+    updateTodaysRate().then(() => {
+      /* Redraw with the new rate, but never over a half-filled form. */
+      if (!document.querySelector("#pageContent form")) renderPage(state.view);
+    });
+
     /*
       PIN check is performed after the application
       has loaded its authenticated workspace.
@@ -1231,6 +1246,7 @@ function renderShell() {
 
           <button
             class="nav-link"
+            data-view="settings"
             onclick="navigate('settings')"
           >
             <span class="nav-icon">⚙</span>
@@ -1279,13 +1295,7 @@ function renderShell() {
               class="small muted"
             ></span>
 
-            <button
-              id="currencyToggle"
-              class="btn btn-outline btn-small"
-              onclick="toggleCurrency()"
-            >
-              Display: GBP
-            </button>
+
 
           </div>
 
@@ -1347,17 +1357,18 @@ function renderNavigation() {
 
   const mobileItems = [
     ["dashboard", "⌂", "Home"],
-    ["transactions", "↕", "Money"],
-    ["budgets", "▤", "Plan"],
-    ["pots", "▣", "Pots"],
     ["calendar", "▦", "Calendar"],
-    ["search", "⌕", "Search"]
+    ["add", "＋", "Add"],
+    ["pots", "▣", "Pots"],
+    ["more", "☰", "More"]
   ];
 
   mobile.innerHTML = mobileItems.map(item => `
     <button
       data-view="${escapeHTML(item[0])}"
-      onclick="navigate('${escapeHTML(item[0])}')"
+      onclick="${item[0] === "add"
+        ? "openTransactionForm()"
+        : `navigate('${escapeHTML(item[0])}')`}"
     >
       <span>${escapeHTML(item[1])}</span>
       ${escapeHTML(item[2])}
@@ -1389,6 +1400,7 @@ function navigate(view, remember = true) {
   }
 
   state.view = view;
+  window.scrollTo(0, 0);
 
   const title = $("topbarTitle");
 
@@ -1428,26 +1440,6 @@ function goBack() {
    23. CURRENCY DISPLAY TOGGLE
 ========================================================= */
 
-async function toggleCurrency() {
-  const current =
-    state.settings?.display_currency || "GBP";
-
-  const next = current === "GBP" ? "INR" : "GBP";
-
-  try {
-    await saveSettings({
-      display_currency: next
-    });
-
-    updateTopbarInformation();
-
-    renderPage(state.view);
-
-  } catch (error) {
-    console.error(error);
-    toast("Unable to change display currency.");
-  }
-}
 
 /* =========================================================
    24. PAGE RENDER ROUTER
@@ -1462,6 +1454,7 @@ function renderPage(view) {
 
   const routes = {
     dashboard: renderDashboard,
+    more: renderMore,
     transactions: renderTransactions,
     income: renderIncome,
     categories: renderCategories,
@@ -1622,7 +1615,7 @@ function statusBadge(status) {
 }
 
 function currentDisplayCurrency() {
-  return state.settings?.display_currency || "GBP";
+  return isUK() ? "GBP" : "INR";
 }
 
 function displayAmount(amount, currency = currentDisplayCurrency()) {
@@ -1765,6 +1758,8 @@ function renderDashboard() {
   const emptyLine = text => `<p class="dash-empty">${text}</p>`;
 
   content.innerHTML = `
+    ${countryToggle()}
+
     <div class="page-heading">
       <div>
         <h1>Good ${greeting()}</h1>
@@ -1827,6 +1822,22 @@ function renderDashboard() {
           </div>
         `}
       </div>
+
+      ${isUK() ? `
+        <div class="dash-budget">
+          <div class="row-between flex-wrap">
+            <span>Jupiter refund limit left</span>
+            <strong>${money(forexLimitLeft(), "INR")}</strong>
+          </div>
+          <div class="row-between flex-wrap">
+            <span>Refunds still to come</span>
+            <button class="btn btn-outline btn-small" onclick="navigate('refunds')">
+              ${money(state.refunds.reduce((sum, r) =>
+                sum + (r.reconciled_date ? 0 : numberValue(r.expected_refund_inr)), 0), "INR")}
+            </button>
+          </div>
+        </div>
+      ` : ""}
 
       ${skipped ? `
         <p class="small amber">
@@ -2110,7 +2121,7 @@ function renderTransactionTable(items, showActions = true) {
               </td>
 
               <td>
-                ${escapeHTML(item.payment_method || "—")}
+                ${escapeHTML(paymentLabel(item))}
               </td>
 
               <td class="amount-cell">
@@ -2246,243 +2257,11 @@ function renderTransactions() {
    31. TRANSACTION FORM
 ========================================================= */
 
-function openTransactionForm(id = null) {
-  const existing = id
-    ? state.transactions.find(item => item.id === id)
-    : null;
-
-  if (id && !existing) {
-    toast("Transaction not found.");
-    return;
-  }
-
-  const categories = state.categories.filter(item =>
-    item.type === "expense" || !item.type
-  );
-
-  const content = $("pageContent");
-
-  content.innerHTML = `
-    ${pageHeading(
-      existing ? "Edit expense" : "Add expense",
-      "Enter the details of your expense."
-    )}
-
-    <section class="card form-card">
-
-      <form id="transactionForm">
-
-        <div class="grid-2">
-
-          <div class="field">
-            <label>Description</label>
-
-            <input
-              id="transactionDescription"
-              required
-              maxlength="150"
-              value="${escapeHTML(existing?.description || "")}"
-              placeholder="e.g. Groceries"
-            >
-          </div>
-
-          <div class="field">
-            <label>Amount</label>
-
-            <input
-              id="transactionAmount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              value="${existing?.amount ?? ""}"
-            >
-          </div>
-
-          <div class="field">
-            <label>Date</label>
-
-            <input
-              id="transactionDate"
-              type="date"
-              required
-              value="${existing?.transaction_date || today()}"
-            >
-          </div>
-
-          <div class="field">
-            <label>Currency</label>
-
-            <select id="transactionCurrency">
-              ${["GBP", "INR", "USD", "EUR"].map(currency => `
-                <option
-                  value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
-                >
-                  ${currency}
-                </option>
-              `).join("")}
-            </select>
-          </div>
-
-          <div class="field">
-            <label>Category</label>
-
-            <select id="transactionCategory" required>
-
-              <option value="">Select category</option>
-
-              ${categories.map(category => `
-                <option
-                  value="${category.id}"
-                  ${existing?.category_id === category.id ? "selected" : ""}
-                >
-                  ${escapeHTML(category.name)}
-                </option>
-              `).join("")}
-
-            </select>
-          </div>
-
-          <div class="field">
-            <label>Payment method</label>
-
-            <select id="transactionPayment" required>
-
-              ${[
-                ["Card", "Card"],
-                ["Cash", "Cash"],
-                ["Bank transfer", "Bank transfer"],
-                ["Other", "Other"]
-              ].map(([value, label]) => `
-                <option
-                  value="${value}"
-                  ${existing?.payment_method === value ? "selected" : ""}
-                >
-                  ${label}
-                </option>
-              `).join("")}
-
-            </select>
-          </div>
-
-        </div>
-
-        <div class="field">
-          <label>Notes (optional)</label>
-
-          <textarea
-            id="transactionNotes"
-            rows="3"
-          >${escapeHTML(existing?.notes || "")}</textarea>
-        </div>
-
-        <div class="form-actions">
-
-          <button
-            type="button"
-            class="btn btn-outline"
-            onclick="navigate('transactions', false)"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            class="btn btn-primary"
-          >
-            ${existing ? "Save changes" : "Save expense"}
-          </button>
-
-        </div>
-
-      </form>
-
-    </section>
-  `;
-
-  $("transactionForm").addEventListener("submit", async event => {
-    event.preventDefault();
-
-    await saveTransaction(existing?.id || null);
-  });
-}
 
 /* =========================================================
    32. SAVE TRANSACTION
 ========================================================= */
 
-async function saveTransaction(id = null) {
-  const amount = numberValue($("transactionAmount").value);
-
-  if (amount <= 0) {
-    toast("Please enter an amount greater than zero.");
-    return;
-  }
-
-  const payload = {
-    user_id: state.user.id,
-    description: $("transactionDescription").value.trim(),
-    amount,
-    transaction_date: $("transactionDate").value,
-    currency: $("transactionCurrency").value,
-    category_id: $("transactionCategory").value || null,
-    payment_method: $("transactionPayment").value,
-    notes: $("transactionNotes").value.trim() || null
-  };
-
-  if (!payload.description || !payload.transaction_date) {
-    toast("Please complete all required fields.");
-    return;
-  }
-
-  try {
-    let result;
-
-    if (id) {
-      result = await db
-        .from("transactions")
-        .update(payload)
-        .eq("id", id)
-        .eq("user_id", state.user.id)
-        .select()
-        .single();
-
-    } else {
-      result = await db
-        .from("transactions")
-        .insert(payload)
-        .select()
-        .single();
-    }
-
-    if (result.error) throw result.error;
-
-    /*
-      Create or update forex refund tracking only
-      after the transaction has been successfully saved.
-    */
-
-    if (!id && result.data) {
-      try {
-        await createForexRefund(result.data);
-      } catch (refundError) {
-        console.error("Forex refund tracking error:", refundError);
-        toast("Expense saved, but refund tracking could not be created.");
-      }
-    }
-
-    await refreshData();
-
-    toast(id ? "Expense updated." : "Expense saved.");
-
-    navigate("transactions", false);
-
-  } catch (error) {
-    console.error("Save transaction error:", error);
-    toast(error.message || "Unable to save expense.");
-  }
-}
 
 /* =========================================================
    33. DELETE TRANSACTION
@@ -2504,7 +2283,13 @@ async function deleteTransaction(id) {
 
     if (result.error) throw result.error;
 
+    const gone = state.transactions.find(item => item.id === id);
     await refreshData();
+
+    if (gone) {
+      await recalcForexMonth(gone.transaction_date.slice(0, 7));
+      await refreshData();
+    }
 
     toast("Transaction deleted.");
 
@@ -2557,7 +2342,7 @@ function renderIncomeTable(items) {
               </td>
 
               <td>
-                ${escapeHTML(item.source || "—")}
+                ${escapeHTML(String(item.source_type || "—").replace("_", " "))}
               </td>
 
               <td class="amount-cell">
@@ -2664,7 +2449,7 @@ function renderIncome() {
 
     const filtered = items.filter(item =>
       String(item.description || "").toLowerCase().includes(query) ||
-      String(item.source || "").toLowerCase().includes(query)
+      String(item.source_type || "").toLowerCase().includes(query)
     );
 
     $("incomeResults").innerHTML =
@@ -2741,7 +2526,7 @@ function openIncomeForm(id = null) {
               ${["GBP", "INR", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
+                  ${(existing?.currency || "INR") === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -2751,13 +2536,16 @@ function openIncomeForm(id = null) {
           </div>
 
           <div class="field">
-            <label>Income source</label>
+            <label>Income type</label>
 
-            <input
-              id="incomeSource"
-              value="${escapeHTML(existing?.source || "")}"
-              placeholder="e.g. Salary, business"
-            >
+            <select id="incomeSource">
+              ${[["salary", "Salary"], ["per_diem", "Per diem"],
+                 ["commission", "Commission"], ["other", "Other"]].map(([value, label]) => `
+                <option value="${value}" ${existing?.source_type === value ? "selected" : ""}>
+                  ${label}
+                </option>
+              `).join("")}
+            </select>
           </div>
 
         </div>
@@ -2817,7 +2605,7 @@ async function saveIncome(id = null) {
     amount,
     income_date: $("incomeDate").value,
     currency: $("incomeCurrency").value,
-    source: $("incomeSource").value.trim() || null,
+    source_type: $("incomeSource").value,
     notes: $("incomeNotes").value.trim() || null
   };
 
@@ -2953,7 +2741,7 @@ function renderCategories() {
                   </td>
 
                   <td>
-                    ${escapeHTML(category.type || "Expense")}
+                    ${escapeHTML(category.category_type || "expense")}
                   </td>
 
                   <td>
@@ -3033,14 +2821,14 @@ function openCategoryForm(id = null) {
           <select id="categoryType">
             <option
               value="expense"
-              ${existing?.type !== "income" ? "selected" : ""}
+              ${existing?.category_type !== "income" ? "selected" : ""}
             >
               Expense
             </option>
 
             <option
               value="income"
-              ${existing?.type === "income" ? "selected" : ""}
+              ${existing?.category_type === "income" ? "selected" : ""}
             >
               Income
             </option>
@@ -3094,7 +2882,7 @@ async function saveCategory(id = null) {
   const payload = {
     user_id: state.user.id,
     name,
-    type
+    category_type: type
   };
 
   try {
@@ -3368,7 +3156,7 @@ function openSubscriptionForm(id = null) {
               ${["GBP", "INR", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
+                  ${(existing?.currency || currentDisplayCurrency()) === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -3381,8 +3169,6 @@ function openSubscriptionForm(id = null) {
 
             <select id="subscriptionFrequency">
               ${[
-                "weekly",
-                "fortnightly",
                 "monthly",
                 "quarterly",
                 "yearly"
@@ -3547,317 +3333,21 @@ async function deleteSubscription(id) {
    47. FOREX REFUNDS PAGE
 ========================================================= */
 
-function renderRefunds() {
-  const content = $("pageContent");
-
-  const items = [...state.refunds].sort((a, b) =>
-    String(b.created_at || "").localeCompare(
-      String(a.created_at || "")
-    )
-  );
-
-  const expectedTotal = items.reduce(
-    (sum, item) => sum + numberValue(item.expected_refund),
-    0
-  );
-
-  const receivedTotal = items.reduce(
-    (sum, item) => sum + numberValue(item.actual_refund),
-    0
-  );
-
-  content.innerHTML = `
-    ${pageHeading(
-      "Forex refunds",
-      "Track eligible foreign currency card refunds."
-    )}
-
-    <div class="metrics-grid">
-
-      <div class="metric-card">
-        <div class="metric-label">Expected refunds</div>
-        <div class="metric-value">
-          ${displayAmount(expectedTotal)}
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Refunds received</div>
-        <div class="metric-value">
-          ${displayAmount(receivedTotal)}
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Still outstanding</div>
-        <div class="metric-value">
-          ${displayAmount(Math.max(0, expectedTotal - receivedTotal))}
-        </div>
-      </div>
-
-    </div>
-
-    <section class="card">
-
-      <div class="card-heading">
-        <h2>Refund records</h2>
-      </div>
-
-      ${items.length ? `
-        <div class="table-wrap">
-          <table>
-
-            <thead>
-              <tr>
-                <th>Transaction</th>
-                <th>Expected</th>
-                <th>Received</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              ${items.map(item => `
-                <tr>
-
-                  <td>
-                    ${escapeHTML(item.description || "Card transaction")}
-                  </td>
-
-                  <td>
-                    ${displayAmount(item.expected_refund)}
-                  </td>
-
-                  <td>
-                    ${displayAmount(item.actual_refund || 0)}
-                  </td>
-
-                  <td>
-                    ${statusBadge(item.status || "pending")}
-                  </td>
-
-                  <td>
-                    <button
-                      class="btn btn-small btn-outline"
-                      onclick="openRefundForm('${item.id}')"
-                    >
-                      Update
-                    </button>
-                  </td>
-
-                </tr>
-              `).join("")}
-            </tbody>
-
-          </table>
-        </div>
-      ` : emptyState(
-        "No refund records",
-        "Eligible card transactions will appear here."
-      )}
-
-    </section>
-  `;
-}
 
 /* =========================================================
    48. CREATE FOREX REFUND RECORD
 ========================================================= */
 
-async function createForexRefund(transaction) {
-  if (!transaction?.id) return;
-
-  const payment = String(
-    transaction.payment_method || ""
-  ).toLowerCase();
-
-  if (!payment.includes("card")) return;
-
-  /*
-    Do not create duplicate refund records for the same
-    transaction.
-  */
-
-  const existing = await db
-    .from("forex_refunds")
-    .select("id")
-    .eq("user_id", state.user.id)
-    .eq("transaction_id", transaction.id)
-    .maybeSingle();
-
-  if (existing.error) throw existing.error;
-
-  if (existing.data) return;
-
-  /*
-    The original V1 refund calculation is retained here
-    as a conservative estimate. The record is linked to
-    the exact transaction ID returned by Supabase.
-  */
-
-  const rate = currentRate(
-    transaction.currency || "GBP",
-    "INR"
-  );
-
-  const amount = numberValue(transaction.amount);
-
-  const estimatedINR = amount * rate;
-
-  const estimatedMarkup = estimatedINR * 0.03;
-
-  const estimatedGST = estimatedMarkup * 0.18;
-
-  const expected = estimatedMarkup + estimatedGST;
-
-  const payload = {
-    user_id: state.user.id,
-    transaction_id: transaction.id,
-    description: transaction.description || "Card transaction",
-    expected_refund: expected,
-    actual_refund: 0,
-    status: "pending"
-  };
-
-  const result = await db
-    .from("forex_refunds")
-    .insert(payload);
-
-  if (result.error) throw result.error;
-}
 
 /* =========================================================
    49. REFUND UPDATE FORM
 ========================================================= */
 
-function openRefundForm(id) {
-  const existing = state.refunds.find(item => item.id === id);
-
-  if (!existing) {
-    toast("Refund record not found.");
-    return;
-  }
-
-  $("pageContent").innerHTML = `
-    ${pageHeading(
-      "Update forex refund",
-      existing.description || "Refund details"
-    )}
-
-    <section class="card form-card">
-
-      <form id="refundForm">
-
-        <div class="field">
-          <label>Expected refund</label>
-
-          <input
-            type="number"
-            value="${numberValue(existing.expected_refund)}"
-            disabled
-          >
-        </div>
-
-        <div class="field">
-          <label>Actual refund received</label>
-
-          <input
-            id="actualRefund"
-            type="number"
-            min="0"
-            step="0.01"
-            value="${numberValue(existing.actual_refund)}"
-            required
-          >
-        </div>
-
-        <div class="field">
-          <label>Status</label>
-
-          <select id="refundStatus">
-            <option value="pending"
-              ${existing.status === "pending" ? "selected" : ""}
-            >
-              Pending
-            </option>
-
-            <option value="received"
-              ${existing.status === "received" ? "selected" : ""}
-            >
-              Received
-            </option>
-
-            <option value="rejected"
-              ${existing.status === "rejected" ? "selected" : ""}
-            >
-              Rejected
-            </option>
-          </select>
-        </div>
-
-        <div class="form-actions">
-
-          <button
-            type="button"
-            class="btn btn-outline"
-            onclick="navigate('refunds', false)"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            class="btn btn-primary"
-          >
-            Save refund
-          </button>
-
-        </div>
-
-      </form>
-
-    </section>
-  `;
-
-  $("refundForm").addEventListener("submit", async event => {
-    event.preventDefault();
-
-    await saveRefund(id);
-  });
-}
 
 /* =========================================================
    50. SAVE REFUND
 ========================================================= */
 
-async function saveRefund(id) {
-  const actual = numberValue($("actualRefund").value);
-  const status = $("refundStatus").value;
-
-  try {
-    const result = await db
-      .from("forex_refunds")
-      .update({
-        actual_refund: actual,
-        status
-      })
-      .eq("id", id)
-      .eq("user_id", state.user.id);
-
-    if (result.error) throw result.error;
-
-    await refreshData();
-
-    toast("Refund updated.");
-
-    navigate("refunds", false);
-
-  } catch (error) {
-    console.error("Save refund error:", error);
-    toast(error.message || "Unable to update refund.");
-  }
-}
 
 /* =========================================================
    51. ANALYTICS PAGE
@@ -4272,7 +3762,7 @@ function renderBudgets() {
               ${["GBP", "INR", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${overall?.currency === currency ? "selected" : ""}
+                  ${(overall?.currency || currentDisplayCurrency()) === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -4493,7 +3983,7 @@ function openCategoryBudgetForm(id = null) {
   const month = currentBudgetMonth();
 
   const categories = state.categories.filter(item =>
-    item.type !== "income"
+    item.category_type !== "income"
   );
 
   $("pageContent").innerHTML = `
@@ -4545,7 +4035,7 @@ function openCategoryBudgetForm(id = null) {
               ${["GBP", "INR", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
+                  ${(existing?.currency || currentDisplayCurrency()) === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -4893,7 +4383,7 @@ function openGoalForm(id = null) {
               ${["INR", "GBP", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
+                  ${(existing?.currency || currentDisplayCurrency()) === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -5482,7 +4972,7 @@ function openPotForm(id = null, suggestedName = "") {
               ${["INR", "GBP", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
+                  ${(existing?.currency || "INR") === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -5730,7 +5220,7 @@ async function savePotMovement(id, type) {
   const payload = {
     user_id: state.user.id,
     pot_id: id,
-    transaction_type: type,
+    transaction_type: type === "deposit" ? "allocation" : type,
     amount,
     currency: pot.currency,
     transaction_date: $("potMovementDate").value,
@@ -6369,7 +5859,7 @@ function openRecurringForm(id = null) {
               ${["GBP", "INR", "USD", "EUR"].map(currency => `
                 <option
                   value="${currency}"
-                  ${existing?.currency === currency ? "selected" : ""}
+                  ${(existing?.currency || currentDisplayCurrency()) === currency ? "selected" : ""}
                 >
                   ${currency}
                 </option>
@@ -6660,14 +6150,9 @@ function openOccurrenceForm(id) {
             <option value="paid"
               ${occurrence.status === "paid" ? "selected" : ""}
             >
-              Paid
+              Paid or received
             </option>
 
-            <option value="received"
-              ${occurrence.status === "received" ? "selected" : ""}
-            >
-              Received
-            </option>
 
             <option value="skipped"
               ${occurrence.status === "skipped" ? "selected" : ""}
@@ -6675,11 +6160,6 @@ function openOccurrenceForm(id) {
               Skipped
             </option>
 
-            <option value="cancelled"
-              ${occurrence.status === "cancelled" ? "selected" : ""}
-            >
-              Cancelled
-            </option>
 
           </select>
         </div>
@@ -6747,7 +6227,7 @@ async function saveOccurrence(id) {
 
   const payload = {
     status,
-    actual_date: ["paid", "received"].includes(status)
+    actual_date: status === "paid"
       ? actualDate
       : null,
     notes: $("occurrenceNotes").value.trim() || null
@@ -6858,7 +6338,7 @@ function calendarEventsForMonth(month) {
 
     events.push({
       date,
-      title: item.source || item.description || "Income",
+      title: item.description || "Income",
       amount: numberValue(item.amount),
       currency: item.currency,
       type: "income",
@@ -6877,177 +6357,6 @@ function calendarEventsForMonth(month) {
    79. FINANCIAL CALENDAR PAGE
 ========================================================= */
 
-function renderCalendar() {
-  const content = $("pageContent");
-
-  const selected = state.calendarMonth
-    ? new Date(`${state.calendarMonth}-01T12:00:00`)
-    : new Date();
-
-  const month = calendarMonthKey(selected);
-
-  state.calendarMonth = month;
-
-  const firstDay = new Date(
-    selected.getFullYear(),
-    selected.getMonth(),
-    1
-  );
-
-  const lastDay = new Date(
-    selected.getFullYear(),
-    selected.getMonth() + 1,
-    0
-  );
-
-  const events = calendarEventsForMonth(month);
-
-  const offset = firstDay.getDay();
-
-  const cells = [];
-
-  for (let i = 0; i < offset; i++) {
-    cells.push(null);
-  }
-
-  for (let day = 1; day <= lastDay.getDate(); day++) {
-    cells.push(day);
-  }
-
-  const upcoming = events.filter(item =>
-    item.date >= today() &&
-    isOccurrenceOutstanding(
-      item.kind === "recurring"
-        ? { status: item.status }
-        : { status: "completed" }
-    )
-  );
-
-  content.innerHTML = `
-    ${pageHeading(
-      "Financial calendar",
-      "See upcoming payments, income and completed transactions."
-    )}
-
-    <section class="card">
-
-      <div class="calendar-header">
-
-        <button
-          class="btn btn-outline btn-small"
-          onclick="changeCalendarMonth(-1)"
-        >
-          ← Previous
-        </button>
-
-        <h2>${monthLabel(month)}</h2>
-
-        <button
-          class="btn btn-outline btn-small"
-          onclick="changeCalendarMonth(1)"
-        >
-          Next →
-        </button>
-
-      </div>
-
-      <div class="calendar-grid">
-
-        ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-          .map(day => `
-            <div class="calendar-day-name">${day}</div>
-          `).join("")}
-
-        ${cells.map(day => {
-          if (!day) {
-            return `<div class="calendar-cell empty"></div>`;
-          }
-
-          const date = `${month}-${String(day).padStart(2, "0")}`;
-
-          const dayEvents = events.filter(item => item.date === date);
-
-          return `
-            <div class="calendar-cell">
-
-              <div class="calendar-date">${day}</div>
-
-              ${dayEvents.slice(0, 3).map(item => `
-                <div class="calendar-event ${escapeHTML(item.type)}">
-                  ${escapeHTML(item.title)}
-                </div>
-              `).join("")}
-
-              ${dayEvents.length > 3
-                ? `<div class="small muted">+${dayEvents.length - 3} more</div>`
-                : ""}
-
-            </div>
-          `;
-        }).join("")}
-
-      </div>
-
-      <div class="calendar-legend">
-
-        <span><i class="legend-dot income"></i> Income</span>
-        <span><i class="legend-dot expense"></i> Expense</span>
-        <span><i class="legend-dot recurring"></i> Recurring</span>
-
-      </div>
-
-    </section>
-
-    <section class="card">
-
-      <h2>Upcoming payments and income</h2>
-
-      ${upcoming.length ? `
-        <div class="table-wrap">
-
-          <table>
-
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Type</th>
-                <th>Amount</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-
-            <tbody>
-
-              ${upcoming.map(item => `
-                <tr>
-
-                  <td>${formatDate(item.date)}</td>
-
-                  <td>${escapeHTML(item.title)}</td>
-
-                  <td>${escapeHTML(item.type)}</td>
-
-                  <td>${displayAmount(item.amount, item.currency)}</td>
-
-                  <td>${statusBadge(item.status)}</td>
-
-                </tr>
-              `).join("")}
-
-            </tbody>
-
-          </table>
-
-        </div>
-      ` : emptyState(
-        "Nothing upcoming",
-        "Upcoming recurring payments will appear here."
-      )}
-
-    </section>
-  `;
-}
 
 function changeCalendarMonth(amount) {
   const current = new Date(`${state.calendarMonth}-01T12:00:00`);
@@ -7116,7 +6425,7 @@ function getForecastData() {
       const amount = convert(
         numberValue(item.amount),
         item.currency,
-        state.settings?.base_currency || "GBP"
+        currentDisplayCurrency()
       );
 
       if (rule.rule_type === "income") {
@@ -7300,7 +6609,7 @@ function defaultEmergencyFund() {
   return {
     target_amount: 0,
     current_amount: 0,
-    currency: state.settings?.base_currency || "GBP",
+    currency: currentDisplayCurrency(),
     monthly_expenses: 0
   };
 }
@@ -8109,7 +7418,7 @@ function searchRecords(query) {
     addResult(
       "Income",
       item.id,
-      item.source || item.description || "Income",
+      item.description || "Income",
       item.notes || "",
       item.income_date,
       item.amount
@@ -8921,7 +8230,7 @@ function renderDataManagement() {
 
   content.innerHTML = `
     ${pageHeading(
-      "Data management",
+      "Backup and data",
       "Back up, restore or clear your financial records."
     )}
 
@@ -9241,37 +8550,6 @@ function renderApplicationSettings() {
 
     </section>
 
-    <section class="card form-card">
-
-      <h2>Display preferences</h2>
-
-      <form id="applicationSettingsForm">
-
-        <div class="field">
-          <label>Base currency</label>
-
-          <select id="applicationBaseCurrency">
-            ${["GBP", "INR", "USD", "EUR"].map(currency => `
-              <option
-                value="${currency}"
-                ${(settings.base_currency || "GBP") === currency
-                  ? "selected"
-                  : ""}
-              >
-                ${currency}
-              </option>
-            `).join("")}
-          </select>
-        </div>
-
-        <button type="submit" class="btn btn-primary">
-          Save settings
-        </button>
-
-      </form>
-
-    </section>
-
     <section class="card">
 
       <h2>Account security</h2>
@@ -9289,54 +8567,9 @@ function renderApplicationSettings() {
       </button>
 
     </section>
-
-    <section class="card">
-
-      <h2>Data and backup</h2>
-
-      <button
-        class="btn btn-outline"
-        onclick="navigate('dataManagement')"
-      >
-        Open data management
-      </button>
-
-    </section>
   `;
-
-  $("applicationSettingsForm").addEventListener("submit", async event => {
-    event.preventDefault();
-
-    await saveApplicationSettings();
-  });
 }
 
-async function saveApplicationSettings() {
-  const currency = $("applicationBaseCurrency").value;
-
-  try {
-    const result = await db
-      .from("app_settings")
-      .upsert({
-        user_id: state.user.id,
-        base_currency: currency
-      }, {
-        onConflict: "user_id"
-      });
-
-    if (result.error) throw result.error;
-
-    await refreshData();
-
-    toast("Settings saved.");
-
-    renderApplicationSettings();
-
-  } catch (error) {
-    console.error("Save application settings error:", error);
-    toast(error.message || "Unable to save settings.");
-  }
-}
 
 /* =========================================================
    96. BACK BUTTON HELPER
@@ -9449,6 +8682,797 @@ window.WealthJournal = {
    END OF PART 8
    END OF APP.JS ADDITIONAL FEATURES
 ========================================================= */
+
+/* =========================================================
+   UK / INDIA MODE
+========================================================= */
+
+const DEFAULT_FOREX_LIMIT = 100000;
+const ATM_FEE_INR = 200;
+
+function isUK() {
+  return (state.settings?.entry_mode || "London") === "London";
+}
+
+function roundMoney(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function countryToggle() {
+  const button = (mode, label, active) => `
+    <button type="button" class="${active ? "active" : ""}"
+      aria-pressed="${active}" onclick="setCountry('${mode}')">${label}</button>
+  `;
+
+  return `
+    <div class="country-toggle" role="group" aria-label="Where you are">
+      ${button("London", "United Kingdom", isUK())}
+      ${button("Delhi", "India", !isUK())}
+    </div>
+  `;
+}
+
+async function setCountry(mode) {
+  try {
+    await saveSettings({
+      entry_mode: mode,
+      display_currency: mode === "London" ? "GBP" : "INR"
+    });
+
+    updateTopbarInformation();
+    renderPage(state.view);
+
+  } catch (error) {
+    console.error(error);
+    toast("Unable to switch country.");
+  }
+}
+
+/* Exchange rates: one per day, saved to Supabase. */
+
+async function fetchRate(date) {
+  try {
+    const path = date && date < today() ? date : "latest";
+    const response = await fetch(
+      `https://api.frankfurter.dev/v1/${path}?base=GBP&symbols=INR`
+    );
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+
+    return data?.rates?.INR
+      ? { rate: Number(data.rates.INR), date: data.date }
+      : null;
+
+  } catch (error) {
+    console.warn("Exchange rate lookup failed:", error);
+    return null;
+  }
+}
+
+async function updateTodaysRate() {
+  if (state.rates.some(row => row.rate_date >= today())) return;
+
+  const found = await fetchRate();
+  if (!found) return;
+
+  const result = await db
+    .from("exchange_rates")
+    .upsert({
+      user_id: state.user.id,
+      from_currency: "GBP",
+      to_currency: "INR",
+      rate: found.rate,
+      rate_date: found.date,
+      source: "frankfurter"
+    }, { onConflict: "user_id,from_currency,to_currency,rate_date" })
+    .select()
+    .single();
+
+  if (result.error) {
+    console.warn("Unable to store exchange rate:", result.error);
+    return;
+  }
+
+  state.rates = [
+    result.data,
+    ...state.rates.filter(row => row.id !== result.data.id)
+  ];
+
+  updateTopbarInformation();
+}
+
+/* Forex rules */
+
+function forexSettings() {
+  const s = state.settings || {};
+
+  return {
+    markup: Number(s.forex_markup_percent ?? 3.5) / 100,
+    gst: Number(s.forex_gst_percent ?? 18) / 100,
+    refundShare: Number(s.forex_refund_percent ?? 100) / 100,
+    limit: Number(s.monthly_forex_threshold ?? DEFAULT_FOREX_LIMIT),
+    days: Number(s.refund_cycle_days ?? 7)
+  };
+}
+
+function isForexPurchase(row) {
+  return row.location_mode === "London" &&
+    row.payment_method === "card" &&
+    row.currency === "GBP" &&
+    row.transaction_type !== "internal_transfer";
+}
+
+function isAtmWithdrawal(row) {
+  return row.location_mode === "London" &&
+    row.payment_method === "other" &&
+    row.currency === "GBP";
+}
+
+function paymentLabel(row) {
+  if (isAtmWithdrawal(row)) return "ATM withdrawal";
+  if (row.payment_method === "card") {
+    return row.location_mode === "London" ? "Jupiter card" : "Card";
+  }
+
+  return {
+    cash: "Cash",
+    bank_transfer: "Bank transfer",
+    other: "Other"
+  }[row.payment_method] || "—";
+}
+
+/* ATM: the cash itself is not an expense until spent. Only fees count. */
+function atmCostINR(cashINR) {
+  const s = forexSettings();
+  const fees = ATM_FEE_INR + cashINR * s.markup;
+
+  return roundMoney(fees * (1 + s.gst));
+}
+
+function forexLimitLeft(month = today().slice(0, 7)) {
+  const used = state.refunds.reduce((sum, refund) => {
+    const row = state.transactions.find(t => t.id === refund.transaction_id);
+
+    return row && row.transaction_date.startsWith(month)
+      ? sum + numberValue(refund.purchase_amount_inr)
+      : sum;
+  }, 0);
+
+  return Math.max(0, forexSettings().limit - used);
+}
+
+function addDaysISO(date, days) {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return formatDate(d);
+}
+
+/*
+  Rebuild refunds for one month, oldest purchase first, so the
+  monthly limit stays right after edits and deletions.
+*/
+async function recalcForexMonth(month) {
+  const s = forexSettings();
+  let used = 0;
+
+  const rows = state.transactions
+    .filter(row =>
+      isForexPurchase(row) &&
+      row.transaction_date.startsWith(month)
+    )
+    .sort((a, b) =>
+      a.transaction_date.localeCompare(b.transaction_date) ||
+      String(a.created_at).localeCompare(String(b.created_at))
+    );
+
+  for (const row of rows) {
+    const rate = numberValue(row.exchange_rate) || currentRate();
+    if (!rate) continue;
+
+    const purchase = roundMoney(numberValue(row.amount) * rate);
+    const eligible = Math.min(purchase, Math.max(0, s.limit - used));
+    used += purchase;
+
+    const existing = state.refunds.find(r => r.transaction_id === row.id);
+    const reconciled = Boolean(existing?.reconciled_date);
+
+    const markup = roundMoney(purchase * s.markup);
+    const gst = roundMoney(markup * s.gst);
+    const expected = reconciled
+      ? numberValue(existing.expected_refund_inr)
+      : roundMoney(markup * (eligible / purchase) * s.refundShare);
+
+    const record = {
+      user_id: state.user.id,
+      transaction_id: row.id,
+      purchase_amount_gbp: numberValue(row.amount),
+      purchase_amount_inr: purchase,
+      markup_amount_inr: markup,
+      gst_amount_inr: gst,
+      expected_refund_inr: expected,
+      expected_refund_date: addDaysISO(row.transaction_date, s.days),
+      status: reconciled
+        ? existing.status
+        : expected > 0 ? "expected" : "not_eligible"
+    };
+
+    const saved = existing
+      ? await db.from("forex_refunds").update(record)
+          .eq("id", existing.id).eq("user_id", state.user.id)
+      : await db.from("forex_refunds").insert(record);
+
+    if (saved.error) throw saved.error;
+
+    /* Anything not coming back is a real cost. */
+    const comingBack = reconciled
+      ? numberValue(existing.actual_refund_inr)
+      : expected;
+    const cost = roundMoney(purchase + gst + markup - comingBack);
+
+    if (cost !== numberValue(row.converted_amount)) {
+      const updated = await db.from("transactions")
+        .update({ converted_amount: cost, converted_currency: "INR" })
+        .eq("id", row.id).eq("user_id", state.user.id);
+
+      if (updated.error) throw updated.error;
+    }
+  }
+}
+
+/* =========================================================
+   ADD / EDIT EXPENSE
+========================================================= */
+
+function openTransactionForm(id = null, date = null) {
+  const existing = id
+    ? state.transactions.find(item => item.id === id)
+    : null;
+
+  if (id && !existing) {
+    toast("Transaction not found.");
+    return;
+  }
+
+  const location = existing?.location_mode || (isUK() ? "London" : "Delhi");
+  const uk = location === "London";
+  const currency = existing?.currency || (uk ? "GBP" : "INR");
+  const currencies = [...new Set([uk ? "GBP" : "INR", uk ? "INR" : "GBP", currency])];
+
+  const payments = uk
+    ? [["card", "Jupiter card"], ["cash", "Cash"],
+       ["bank_transfer", "Bank transfer"], ["other", "ATM cash withdrawal"]]
+    : [["bank_transfer", "UPI or bank transfer"], ["card", "Card"],
+       ["cash", "Cash"], ["other", "Other"]];
+
+  const categories = state.categories.filter(
+    item => item.category_type !== "income"
+  );
+
+  const savedRefund = existing &&
+    state.refunds.find(r => r.transaction_id === existing.id);
+  const savedPurchase = savedRefund
+    ? numberValue(savedRefund.purchase_amount_inr)
+    : "";
+
+  const option = (value, label, selected) =>
+    `<option value="${value}" ${selected ? "selected" : ""}>${escapeHTML(label)}</option>`;
+
+  $("pageContent").innerHTML = `
+    ${pageHeading(
+      existing ? "Edit expense" : "Add expense",
+      uk ? "In the United Kingdom" : "In India"
+    )}
+
+    <section class="card form-card">
+      <form id="transactionForm">
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="transactionAmount">Amount</label>
+            <input id="transactionAmount" type="number" inputmode="decimal"
+              min="0.01" step="0.01" required value="${existing?.amount ?? ""}">
+          </div>
+
+          <div class="field">
+            <label for="transactionCurrency">Currency</label>
+            <select id="transactionCurrency">
+              ${currencies.map(c => option(c, c, c === currency)).join("")}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="transactionDescription">Description</label>
+            <input id="transactionDescription" required maxlength="150"
+              value="${escapeHTML(existing?.description || existing?.notes || "")}"
+              placeholder="e.g. Groceries">
+          </div>
+
+          <div class="field">
+            <label for="transactionPayment">Paid by</label>
+            <select id="transactionPayment">
+              ${payments.map(([v, l]) => option(v, l, existing?.payment_method === v)).join("")}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="transactionCategory">Category</label>
+            <select id="transactionCategory" required>
+              <option value="">Select category</option>
+              ${categories.map(c => option(c.id, c.name, existing?.category_id === c.id)).join("")}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="transactionDate">Date</label>
+            <input id="transactionDate" type="date" required
+              value="${existing?.transaction_date || date || today()}">
+          </div>
+        </div>
+
+        <label class="check-row" id="paidBackRow">
+          <input type="checkbox" id="transactionPaidBack"
+            ${existing?.transaction_type === "internal_transfer" ? "checked" : ""}>
+          This will be paid back to me, so it is not an expense
+        </label>
+
+        <div class="field" id="statementRow">
+          <label for="transactionStatement">
+            Rupees on your statement, before forex charge (optional)
+          </label>
+          <input id="transactionStatement" type="number" inputmode="decimal"
+            min="0.01" step="0.01" value="${savedPurchase}">
+        </div>
+
+        <div class="notice notice-info" id="forexPreview"></div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline"
+            onclick="navigate(state.view, false)">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            ${existing ? "Save changes" : "Save expense"}
+          </button>
+        </div>
+
+      </form>
+    </section>
+  `;
+
+  const preview = () => {
+    const amount = numberValue($("transactionAmount").value);
+    const payment = $("transactionPayment").value;
+    const code = $("transactionCurrency").value;
+    const card = uk && code === "GBP" && payment === "card";
+    const atm = uk && code === "GBP" && payment === "other";
+    const s = forexSettings();
+    const rate = numberValue(existing?.exchange_rate) || currentRate();
+    const purchase = numberValue($("transactionStatement").value) ||
+      (rate ? amount * rate : 0);
+    const rupees = value => money(value, "INR");
+
+    $("paidBackRow").classList.toggle("hidden", payment !== "bank_transfer");
+    $("statementRow").classList.toggle("hidden", !card);
+    $("forexPreview").classList.toggle("hidden", !(card || atm) || !purchase);
+
+    if (!purchase) return;
+
+    if (card) {
+      const markup = purchase * s.markup;
+      $("forexPreview").textContent =
+        `About ${rupees(purchase)}. Forex charge ${rupees(markup)} plus GST ${rupees(markup * s.gst)}. ` +
+        `The charge is refunded within your monthly limit. GST is not.`;
+    } else if (atm) {
+      $("forexPreview").textContent =
+        `ATM fees of about ${rupees(atmCostINR(purchase))} are counted as the expense and are not refunded. ` +
+        `Record what you spend the cash on separately.`;
+    }
+  };
+
+  /* A new amount makes the old statement figure wrong. */
+  $("transactionAmount").addEventListener("input", () => {
+    $("transactionStatement").value = "";
+  });
+
+  $("transactionForm").addEventListener("input", preview);
+  $("transactionForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    await saveTransaction(existing?.id || null, location);
+  });
+
+  preview();
+  window.scrollTo(0, 0);
+}
+
+async function saveTransaction(id = null, location = isUK() ? "London" : "Delhi") {
+  const amount = numberValue($("transactionAmount").value);
+
+  if (amount <= 0) {
+    toast("Please enter an amount greater than zero.");
+    return;
+  }
+
+  const old = id ? state.transactions.find(t => t.id === id) : null;
+  const payment = $("transactionPayment").value;
+  const date = $("transactionDate").value;
+
+  const payload = {
+    user_id: state.user.id,
+    description: undefined,
+    amount,
+    transaction_date: date,
+    currency: $("transactionCurrency").value,
+    category_id: $("transactionCategory").value || null,
+    payment_method: payment,
+    location_mode: location,
+    transaction_type:
+      payment === "bank_transfer" && $("transactionPaidBack").checked
+        ? "internal_transfer"
+        : "expense",
+    converted_amount: null,
+    converted_currency: null,
+    exchange_rate: null,
+    /* The database has no description column, so it is kept in notes. */
+    notes: $("transactionDescription").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+  delete payload.description;
+
+  if (!payload.notes || !date) {
+    toast("Please complete all required fields.");
+    return;
+  }
+
+  const button = document.querySelector("#transactionForm [type=submit]");
+  if (button) button.disabled = true;
+
+  try {
+    if (payload.currency === "GBP") {
+      const statement = isForexPurchase(payload)
+        ? numberValue($("transactionStatement").value)
+        : 0;
+
+      const keep = old && old.transaction_date === date
+        ? numberValue(old.exchange_rate)
+        : 0;
+
+      const rate = statement
+        ? statement / amount
+        : keep || (await fetchRate(date))?.rate || currentRate();
+
+      if (!rate) {
+        throw new Error("No exchange rate available. Enter the rupee amount from your statement.");
+      }
+
+      payload.exchange_rate = rate;
+      payload.converted_currency = "INR";
+      payload.converted_amount = isAtmWithdrawal(payload)
+        ? atmCostINR(amount * rate)
+        : roundMoney(amount * rate);
+    }
+
+    const result = id
+      ? await db.from("transactions").update(payload)
+          .eq("id", id).eq("user_id", state.user.id).select().single()
+      : await db.from("transactions").insert(payload).select().single();
+
+    if (result.error) throw result.error;
+
+    try {
+      if (!isForexPurchase(result.data)) {
+        const removed = await db.from("forex_refunds").delete()
+          .eq("transaction_id", result.data.id).eq("user_id", state.user.id);
+
+        if (removed.error) throw removed.error;
+      }
+
+      await refreshData();
+
+      const months = new Set([date.slice(0, 7)]);
+      if (old) months.add(old.transaction_date.slice(0, 7));
+
+      for (const month of months) await recalcForexMonth(month);
+
+      await refreshData();
+      toast(id ? "Expense updated." : "Expense saved.");
+
+    } catch (refundError) {
+      console.error("Forex refund error:", refundError);
+      toast(`Expense saved, but the refund was not: ${refundError.message}`);
+    }
+
+    navigate(state.view, false);
+
+  } catch (error) {
+    console.error("Save transaction error:", error);
+    toast(error.message || "Unable to save expense.");
+    if (button) button.disabled = false;
+  }
+}
+
+/* =========================================================
+   FOREX REFUNDS
+========================================================= */
+
+function renderRefunds() {
+  const rupees = value => money(value, "INR");
+  const items = state.refunds
+    .map(refund => ({
+      ...refund,
+      row: state.transactions.find(t => t.id === refund.transaction_id)
+    }))
+    .filter(item => item.row)
+    .sort((a, b) =>
+      b.row.transaction_date.localeCompare(a.row.transaction_date)
+    );
+
+  const sum = fn => items.reduce((total, item) => total + numberValue(fn(item)), 0);
+  const waiting = sum(i => i.reconciled_date ? 0 : i.expected_refund_inr);
+  const received = sum(i => i.actual_refund_inr);
+  const gst = sum(i => i.gst_amount_inr);
+
+  const metric = (label, value) => `
+    <div class="metric-card">
+      <div class="metric-label">${label}</div>
+      <div class="metric-value">${rupees(value)}</div>
+    </div>
+  `;
+
+  $("pageContent").innerHTML = `
+    ${pageHeading(
+      "Forex refunds",
+      "Tick off each refund when it reaches your Jupiter account."
+    )}
+
+    <div class="metrics-grid">
+      ${metric("Waiting to come back", waiting)}
+      ${metric("Received", received)}
+      ${metric("GST paid, not refunded", gst)}
+      ${metric("Limit left this month", forexLimitLeft())}
+    </div>
+
+    <section class="card">
+      ${items.length ? items.map(item => {
+        const overdue = !item.reconciled_date &&
+          numberValue(item.expected_refund_inr) > 0 &&
+          item.expected_refund_date < today();
+
+        return `
+          <div class="refund-item">
+            <div class="row-between">
+              <strong>${escapeHTML(item.row.notes || "Card purchase")}</strong>
+              <strong>${rupees(item.expected_refund_inr)}</strong>
+            </div>
+            <div class="small muted">
+              ${dateLabel(item.row.transaction_date)}:
+              ${money(item.purchase_amount_gbp, "GBP")} (${rupees(item.purchase_amount_inr)}),
+              GST ${rupees(item.gst_amount_inr)}
+            </div>
+            <div class="small ${overdue ? "red" : "muted"}">
+              ${item.status === "not_eligible"
+                ? "No refund: over the monthly limit or marked as not refunded"
+                : item.reconciled_date
+                  ? `Received ${rupees(item.actual_refund_inr)} on ${dateLabel(item.reconciled_date)}`
+                  : `${overdue ? "Overdue, was due" : "Due"} ${dateLabel(item.expected_refund_date)}`}
+            </div>
+            <div class="goal-actions">
+              ${item.reconciled_date ? `
+                <button class="btn btn-small btn-outline"
+                  onclick="reconcileRefund('${item.id}', 'undo')">Undo</button>
+              ` : numberValue(item.expected_refund_inr) > 0 ? `
+                <button class="btn btn-small btn-primary"
+                  onclick="reconcileRefund('${item.id}', 'full')">Mark received</button>
+                <button class="btn btn-small btn-outline"
+                  onclick="reconcileRefund('${item.id}', 'other')">Different amount</button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }).join("") : emptyState(
+        "No refunds yet",
+        "Jupiter card purchases made in the United Kingdom appear here."
+      )}
+    </section>
+  `;
+}
+
+async function reconcileRefund(id, action) {
+  const refund = state.refunds.find(item => item.id === id);
+  if (!refund) return;
+
+  const expected = numberValue(refund.expected_refund_inr);
+  let actual = expected;
+
+  if (action === "other") {
+    const entered = window.prompt("Rupees actually received (0 if none):", expected);
+    if (entered === null) return;
+
+    actual = Number(entered);
+
+    if (entered.trim() === "" || !Number.isFinite(actual) || actual < 0) {
+      toast("Enter a valid amount.");
+      return;
+    }
+  }
+
+  const changes = action === "undo"
+    ? { status: "expected", actual_refund_inr: null, reconciled_date: null }
+    : {
+        status: actual >= expected ? "refunded"
+          : actual > 0 ? "partially_refunded" : "not_eligible",
+        actual_refund_inr: actual,
+        reconciled_date: today()
+      };
+
+  try {
+    const result = await db.from("forex_refunds").update(changes)
+      .eq("id", id).eq("user_id", state.user.id);
+
+    if (result.error) throw result.error;
+
+    await refreshData();
+
+    const row = state.transactions.find(t => t.id === refund.transaction_id);
+    if (row) await recalcForexMonth(row.transaction_date.slice(0, 7));
+
+    await refreshData();
+    renderRefunds();
+
+  } catch (error) {
+    console.error("Refund update error:", error);
+    toast(error.message || "Unable to update refund.");
+  }
+}
+
+/* =========================================================
+   CALENDAR WITH TAPPABLE DATES
+========================================================= */
+
+function renderCalendar() {
+  const month = state.calendarMonth || today().slice(0, 7);
+  state.calendarMonth = month;
+
+  if (!state.calendarDay || !state.calendarDay.startsWith(month)) {
+    state.calendarDay = today().startsWith(month) ? today() : `${month}-01`;
+  }
+
+  const day = state.calendarDay;
+  const events = calendarEventsForMonth(month)
+    .filter(e => e.kind !== "recurring" || e.status === "planned");
+  const offset = new Date(`${month}-01T12:00:00`).getDay();
+  const length = Number(monthEnd(`${month}-01`).slice(8));
+
+  const cells = Array(offset).fill(`<span></span>`);
+
+  for (let n = 1; n <= length; n++) {
+    const date = `${month}-${String(n).padStart(2, "0")}`;
+    const dots = [...new Set(
+      events.filter(e => e.date === date)
+        .map(e => e.kind === "recurring" ? "planned" : e.type)
+    )];
+
+    cells.push(`
+      <button type="button"
+        class="cal-day ${date === day ? "selected" : ""} ${date === today() ? "today" : ""}"
+        aria-label="${dateLabel(date)}" aria-pressed="${date === day}"
+        onclick="selectCalendarDay('${date}')">
+        <span>${n}</span>
+        <span class="cal-dots">
+          ${dots.map(type => `<i class="legend-dot ${type}"></i>`).join("")}
+        </span>
+      </button>
+    `);
+  }
+
+  const onDay = events.filter(e => e.date === day);
+  const spent = getTransactionsByMonth(month)
+    .filter(t => t.transaction_date === day)
+    .reduce((sum, t) => sum + (transactionValue(t) || 0), 0);
+  const earned = getIncomeByMonth(month)
+    .filter(i => i.income_date === day)
+    .reduce((sum, i) => sum + (incomeValue(i) || 0), 0);
+
+  $("pageContent").innerHTML = `
+    <section class="card">
+      <div class="calendar-header">
+        <button class="btn btn-outline btn-small" aria-label="Previous month"
+          onclick="changeCalendarMonth(-1)">←</button>
+        <h2>${monthLabel(month)}</h2>
+        <button class="btn btn-outline btn-small" aria-label="Next month"
+          onclick="changeCalendarMonth(1)">→</button>
+      </div>
+
+      <div class="calendar-grid">
+        ${["S", "M", "T", "W", "T", "F", "S"]
+          .map(d => `<div class="calendar-day-name">${d}</div>`).join("")}
+        ${cells.join("")}
+      </div>
+
+      <div class="calendar-legend">
+        <span><i class="legend-dot income"></i> Money in</span>
+        <span><i class="legend-dot expense"></i> Money out</span>
+        <span><i class="legend-dot planned"></i> Due</span>
+      </div>
+    </section>
+
+    <section class="card" id="calendarDayPanel">
+      <h2>${dateLabel(day)}</h2>
+      <p class="muted">
+        Spent ${displayAmount(spent)}, received ${displayAmount(earned)}
+      </p>
+
+      ${onDay.length ? onDay.map(e => `
+        <div class="payment-item">
+          <div>
+            <div class="payment-description">${escapeHTML(e.title)}</div>
+            <div class="payment-date">
+              ${e.kind === "recurring" ? "Due" : e.type === "income" ? "Received" : "Spent"}
+            </div>
+          </div>
+          <div class="payment-amount ${e.type === "income" ? "green" : ""}">
+            ${displayAmount(e.amount, e.currency)}
+          </div>
+        </div>
+      `).join("") : `<p class="dash-empty">Nothing recorded on this date.</p>`}
+
+      <div class="form-actions">
+        <button class="btn btn-primary btn-block"
+          onclick="openTransactionForm(null, '${day}')">
+          + Add expense on this date
+        </button>
+      </div>
+    </section>
+  `;
+}
+
+function selectCalendarDay(date) {
+  state.calendarDay = date;
+  renderCalendar();
+}
+
+/* =========================================================
+   MOBILE: MORE PAGE AND STACKED TABLES
+========================================================= */
+
+function renderMore() {
+  $("pageContent").innerHTML = NAVIGATION.map(group => `
+    <section class="card more-group">
+      <h3>${escapeHTML(group.label.charAt(0) + group.label.slice(1).toLowerCase())}</h3>
+      ${group.items.map(item => `
+        <button class="nav-link" onclick="navigate('${item[0]}')">
+          <span class="nav-icon">${item[1]}</span> ${escapeHTML(item[2])}
+        </button>
+      `).join("")}
+    </section>
+  `).join("") + `
+    <section class="card more-group">
+      <h3>Account</h3>
+      <button class="nav-link" onclick="navigate('settings')">
+        <span class="nav-icon">⚙</span> Settings
+      </button>
+      <button class="nav-link" onclick="signOut()">
+        <span class="nav-icon">↪</span> Sign out
+      </button>
+    </section>
+  `;
+}
+
+/* Gives each table cell its column name, used by the phone card layout. */
+function labelTables() {
+  document.querySelectorAll("#app table").forEach(table => {
+    const names = [...table.querySelectorAll("thead th")]
+      .map(th => th.textContent.trim());
+
+    table.querySelectorAll("tbody tr").forEach(row => {
+      [...row.children].forEach((cell, index) => {
+        cell.dataset.label = names[index] || "";
+      });
+    });
+  });
+}
+
+new MutationObserver(labelTables)
+  .observe($("app"), { childList: true, subtree: true });
 
 /* =====================================================
    APPLICATION STARTUP — INITIALISE ON PAGE LOAD
