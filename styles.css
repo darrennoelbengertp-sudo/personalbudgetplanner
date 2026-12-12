@@ -67,6 +67,67 @@ button {
     padding: 20px 16px;
   }
 
+.login-container {
+  min-height: 85vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 430px;
+}
+
+.login-card h1 {
+  font-size: 32px;
+  margin: 12px 0;
+  letter-spacing: -1px;
+}
+
+.login-card label {
+  display: block;
+  margin: 22px 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  outline: none;
+}
+
+.login-card input:focus {
+  border-color: var(--gold);
+}
+
+.login-card button {
+  width: 100%;
+  margin-top: 26px;
+  padding: 14px;
+  border: none;
+  border-radius: 9px;
+  background: var(--gold);
+  color: #101827;
+  font-weight: 700;
+}
+
+.login-card button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+#login-message {
+  font-size: 13px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+
   .card {
     padding: 18px;
   }
